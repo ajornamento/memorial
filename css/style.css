@@ -185,6 +185,17 @@ details h2 { margin-top: 0; }
   text-decoration: none;
 }
 .menu small { display: block; color: var(--soft); font-size: 0.75rem; }
+.share { margin-top: 1.2rem; text-align: center; }
+.share button {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--brand);
+  font: inherit;
+}
+.share .hint { margin: 0.3rem 0 0; user-select: all; }
 .install h3 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; }
 .install ol { margin: 0 0 0.9rem; padding-left: 1.3rem; }
 .install li { margin-bottom: 0.3rem; }

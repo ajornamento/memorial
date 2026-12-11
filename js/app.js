@@ -269,6 +269,32 @@
     </details>`;
   }
 
+  // ---- 주소 복사 -------------------------------------------------------------
+  // 다른 사람에게 알려 줄 첫 화면 주소 (보던 위치는 뺀다)
+  const siteUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+
+  const shareBox = () => `<div class="share">
+    <button type="button" id="copyUrl">웹 주소 복사</button>
+    <p class="hint">${esc(siteUrl())}</p>
+  </div>`;
+
+  async function copyUrl(button) {
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(siteUrl());
+      copied = true;
+    } catch { // 일부 앱 안의 브라우저는 위 방법을 막는다
+      const field = document.createElement('textarea');
+      field.value = siteUrl();
+      document.body.append(field);
+      field.select();
+      try { copied = document.execCommand('copy'); } catch { /* 아래 안내를 보여 준다 */ }
+      field.remove();
+    }
+    button.textContent = copied ? '복사했습니다 ✓' : '아래 주소를 길게 눌러 복사하세요';
+    setTimeout(() => { button.textContent = '웹 주소 복사'; }, 2500);
+  }
+
   // ---- 첫 화면의 고인 이름 입력 ------------------------------------------------
   const nameField = () => `<div class="deceased">
     <label for="name">고인 이름 (세례명)</label>
@@ -326,7 +352,7 @@
           home: true,
           html: nameField() + '<ul class="menu">' + MENU.map(([path, label, note]) =>
             `<li><a href="#/${path}"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</a></li>`).join('') +
-            '</ul>' + installGuide() + '<footer>출처: 워싱톤 한인 천주교회 「상장 예식」</footer>',
+            '</ul>' + shareBox() + installGuide() +'<footer>출처: 워싱톤 한인 천주교회 「상장 예식」</footer>',
         };
     }
   }
@@ -418,6 +444,8 @@
       $('#name').value = '';
       setName('');
       $('#name').focus();
+    } else if (button.id === 'copyUrl') {
+      copyUrl(button);
     } else if (button.id === 'installButton') {
       installPrompt?.prompt();
       installPrompt = null; // 한 번만 쓸 수 있다
