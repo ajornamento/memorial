@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2f2a45">
+  <title>연도 · 위령기도</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icon-192.png">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="bar">
+    <a href="#/" id="home" aria-label="처음으로">처음</a>
+    <div id="heading">
+      <strong id="title">연도</strong>
+      <span id="who" hidden></span>
+    </div>
+    <button type="button" id="tocButton" hidden>목차</button>
+    <button type="button" id="settingsButton">설정</button>
+  </header>
+
+  <main id="view">
+    <noscript>이 화면은 자바스크립트를 켜야 볼 수 있습니다.</noscript>
+  </main>
+
+  <dialog id="toc">
+    <h2>목차</h2>
+    <ol id="tocList"></ol>
+    <button type="button" class="close">닫기</button>
+  </dialog>
+
+  <dialog id="settings">
+    <h2>설정</h2>
+    <label for="name">고인 이름 (세례명)</label>
+    <div class="row">
+      <input id="name" type="text" maxlength="20" autocomplete="off" placeholder="예: 요셉">
+      <button type="button" id="clearName">지우기</button>
+    </div>
+    <p class="hint">기도문의 ( ) 자리에 넣습니다. 이 휴대폰에만 저장됩니다.</p>
+
+    <p class="label">글자 크기</p>
+    <div class="row seg" id="sizes">
+      <button type="button" data-size="0">작게</button>
+      <button type="button" data-size="1">보통</button>
+      <button type="button" data-size="2">크게</button>
+      <button type="button" data-size="3">아주 크게</button>
+    </div>
+
+    <label class="check" id="wakeRow"><input type="checkbox" id="wake"> 기도 중 화면 꺼짐 방지</label>
+    <button type="button" class="close">확인</button>
+  </dialog>
+
+  <script src="js/content/score-sizes.js"></script>
+  <script src="js/content/book.js"></script>
+  <script src="js/content/yeondo.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

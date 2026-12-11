@@ -1,0 +1,377 @@
+(() => {
+  'use strict';
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // ---- 저장되는 설정 -------------------------------------------------------
+  const store = {
+    get(key, fallback) {
+      try { return localStorage.getItem('yeondo.' + key) ?? fallback; } catch { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem('yeondo.' + key, value); } catch { /* 사생활 보호 모드 */ }
+    },
+  };
+  const state = {
+    name: store.get('name', ''),
+    size: Number(store.get('size', '1')),
+    mode: store.get('mode', 'score'),
+    wake: store.get('wake', '1') === '1',
+    prayer: 'prayerGeneral',
+    vigil: 'vigilKo',
+  };
+
+  // ---- 이름과 조사 ---------------------------------------------------------
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  // [받침 없을 때, 받침 있을 때]
+  const PARTICLES = {
+    '를(을)': ['를', '을'], '와(과)': ['와', '과'], '가(이)': ['가', '이'], '는(은)': ['는', '은'],
+  };
+  function particle(pair, name) {
+    const code = name.charCodeAt(name.length - 1) - 0xac00;
+    if (code < 0 || code > 11171) return pair; // 한글이 아니면 그대로
+    return PARTICLES[pair][code % 28 ? 1 : 0];
+  }
+
+  function fill(text) {
+    const name = state.name;
+    return esc(text)
+      .replace(/\( \)(를\(을\)|와\(과\)|가\(이\)|는\(은\))?/g, (all, pair) => {
+        if (!name) return `<span class="blank">(&emsp;&emsp;)${pair ?? ''}</span>`;
+        return `<b class="name">${esc(name)}</b>${pair ? particle(pair, name) : ''}`;
+      })
+      .replace(/\(NAME\)|NAME/g, (all) => (name ? `<b class="name">${esc(name)}</b>` : all));
+  }
+
+  // ---- 본문 표기법 → HTML ---------------------------------------------------
+  const SPEAKERS = { '+': 'leader', '○': 'men', '●': 'women', '◎': 'all' };
+  let sectionCount = 0;
+
+  const heading = (title, sub = '', posture = '', toc = true) => `
+    <h2 ${toc ? `id="s${++sectionCount}" data-toc="${esc(title)}"` : ''}>
+      <span>${hymnLinks(title)}</span>${posture ? `<em>${esc(posture)}</em>` : ''}
+    </h2>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}`;
+
+  // "성가 227, 520" 의 번호를 악보로 연결
+  function hymnLinks(title) {
+    if (!/성가|Hymn/.test(title)) return esc(title);
+    return esc(title).replace(/\d{3}/g, (n) => `<a href="#/hymns/${n}">${n}</a>`);
+  }
+
+  function render(body, { toc = true } = {}) {
+    return body.trim().split(/\n\s*\n/).map((block) => {
+      if (block.startsWith('## ')) {
+        const [title, sub, posture] = block.slice(3).split('|').map((s) => s.trim());
+        return heading(title, sub, posture, toc);
+      }
+      if (block.startsWith('<')) return `<p class="rubric">${esc(block.slice(1, -1))}</p>`;
+      if (block.startsWith('@ref ')) return `<p class="ref">${esc(block.slice(5))}</p>`;
+      if (block.startsWith('~ ')) return `<p class="prose">${fill(block.slice(2))}</p>`;
+      if (block.startsWith('@litany ')) {
+        const [first, ...items] = block.split('\n');
+        const answer = fill(first.slice(8));
+        return '<ul class="litany">' + items.map((item) =>
+          `<li><span class="call">○ ${esc(item.slice(2))}</span><span class="answer">● ${answer}</span></li>`).join('') + '</ul>';
+      }
+      const mark = block[0];
+      const lines = (s) => s.split('\n').map(fill).join('<br>');
+      if (SPEAKERS[mark]) {
+        return `<div class="say ${SPEAKERS[mark]}"><span class="mark">${mark}</span><p>${lines(block.slice(2))}</p></div>`;
+      }
+      return `<p>${lines(block)}</p>`;
+    }).join('');
+  }
+
+  // ---- 노래 (악보 / 가사) ----------------------------------------------------
+  const image = (id, alt) => {
+    const [w, h] = self.SCORE_SIZES[id];
+    return `<img src="img/score/${id}.png" width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy">`;
+  };
+
+  function sung(key) {
+    const song = self.YEONDO[key];
+    return `<section class="sung">
+      ${heading(song.title)}
+      ${song.rubric ? `<p class="rubric">${esc(song.rubric)}</p>` : ''}
+      <div class="seg mode">
+        <button type="button" data-mode="score">악보</button>
+        <button type="button" data-mode="lyrics">가사</button>
+      </div>
+      <div class="score">${song.scores.map((id, i) => image(id, `${song.title} 악보 ${i + 1}`)).join('')}</div>
+      <div class="lyrics">${render(song.lyrics)}</div>
+    </section>`;
+  }
+
+  // ---- 화면 -----------------------------------------------------------------
+  const tabs = (group, items) => `<div class="seg tabs">${items.map(([key, label]) =>
+    `<button type="button" data-${group}="${key}" aria-pressed="${state[group] === key}">${label}</button>`).join('')}</div>`;
+
+  const prayers = () => `<section id="prayers">
+    ${heading('기도문')}
+    ${tabs('prayer', [['prayerGeneral', '일반 문상객'], ['prayerChild', '자녀'], ['prayerFriend', '친구']])}
+    <div>${render(self.BOOK[state.prayer], { toc: false })}</div>
+  </section>`;
+
+  const legend = `<ul class="legend">
+    <li><b>＋</b> 사제·주례</li><li><b>○</b> 남자 교우</li><li><b>●</b> 여자 교우</li><li><b>◎</b> 전체</li>
+  </ul>`;
+
+  const hymnFooter = '<p class="next"><a href="#/hymns">성수 뿌릴 때 부를 성가 →</a></p>';
+
+  function yeondo(long) {
+    return [
+      legend,
+      render(self.BOOK.start),
+      `<details><summary>제 1 독서 (필요할 때)</summary>${render(self.BOOK.reading, { toc: false })}</details>`,
+      long ? sung('ps62') : '',
+      sung('ps129'),
+      sung('ps50'),
+      long ? sung('litany') : '',
+      prayers(),
+      long ? sung('praise') : '',
+      sung('lords'),
+      render(self.BOOK.closing),
+      hymnFooter,
+    ].join('');
+  }
+
+  // ---- 홈 화면에 추가 안내 ----------------------------------------------------
+  let installPrompt = null; // 안드로이드 크롬 등에서 바로 설치할 수 있을 때
+
+  const GUIDES = {
+    samsung: ['갤럭시 (삼성 인터넷)', [
+      '아래쪽 <b>≡</b> 메뉴를 누릅니다.',
+      '<b>현재 페이지 추가</b>를 누릅니다.',
+      '<b>홈 화면</b>을 고르고 <b>추가</b>를 누릅니다.',
+    ]],
+    android: ['안드로이드 (크롬)', [
+      '오른쪽 위 <b>⋮</b> 메뉴를 누릅니다.',
+      '<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누릅니다.',
+      '<b>설치</b> 또는 <b>추가</b>를 누릅니다.',
+    ]],
+    ios: ['아이폰 · 아이패드', [
+      '<b>공유</b> 버튼(네모에서 화살표가 올라가는 모양)을 누릅니다.',
+      '목록을 내려 <b>홈 화면에 추가</b>를 누릅니다.',
+      '오른쪽 위 <b>추가</b>를 누릅니다.',
+    ]],
+  };
+
+  function device() {
+    const ua = navigator.userAgent;
+    // 아이패드는 맥으로 표시되므로 터치 여부로 가린다
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/SamsungBrowser/.test(ua)) return 'samsung';
+    if (/Android/.test(ua)) return 'android';
+    return '';
+  }
+
+  function installGuide() {
+    // 이미 홈 화면 아이콘으로 연 경우에는 보여 주지 않는다
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return '';
+
+    const kakao = /KAKAOTALK/i.test(navigator.userAgent);
+    const keys = device() ? [device()] : Object.keys(GUIDES);
+    const steps = keys.map((key) => {
+      const [label, list] = GUIDES[key];
+      return `<h3>${label}</h3><ol>${list.map((s) => `<li>${s}</li>`).join('')}</ol>`;
+    }).join('');
+
+    return `<details class="install">
+      <summary>홈 화면에 아이콘 만드는 방법</summary>
+      ${kakao ? `<p><b>카카오톡 안에서는 만들 수 없습니다.</b> 먼저 다른 브라우저로 열어 주세요.</p>
+        <button type="button" id="openOutside">다른 브라우저로 열기</button>` : ''}
+      ${installPrompt ? '<button type="button" id="installButton">바로 설치하기</button><p>버튼이 안 되면 아래 방법을 따라 하세요.</p>' : ''}
+      ${steps}
+      <p>만든 뒤 <b>통신이 될 때 아이콘으로 한 번 열어 두면</b>, 통신이 안 되는 곳에서도 볼 수 있습니다.</p>
+    </details>`;
+  }
+
+  const MENU = [
+    ['yeondo/long', '긴 연도', '시편 · 성인 호칭 기도 · 찬미와 간구'],
+    ['yeondo/short', '짧은 연도', '시편 129 · 50 · 기도문'],
+    ['hymns', '위령 성가', '악보 11곡'],
+    ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
+    ['mass', '장례미사', ''],
+    ['burial', '하관예식', ''],
+  ];
+
+  function route() {
+    const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
+    switch (page) {
+      case 'yeondo':
+        return arg === 'short'
+          ? { title: '짧은 연도', html: yeondo(false) }
+          : { title: '긴 연도', html: yeondo(true) };
+      case 'vigil':
+        return {
+          title: '밤샘예식',
+          html: tabs('vigil', [['vigilKo', '한글'], ['vigilEn', 'English']]) + render(self.BOOK[state.vigil]),
+        };
+      case 'mass':
+        return { title: '장례미사', html: render(self.BOOK.mass) };
+      case 'burial':
+        return { title: '하관예식', html: legend + render(self.BOOK.burial) };
+      case 'hymns': {
+        const hymn = self.HYMNS.find(([n]) => String(n) === arg);
+        if (hymn) {
+          const [n, name, id] = hymn;
+          return {
+            title: `성가 ${n}`,
+            html: `<div class="hymn">${image(id, `성가 ${n} ${name}`)}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`,
+          };
+        }
+        return {
+          title: '위령 성가',
+          html: '<ul class="menu">' + self.HYMNS.map(([n, name]) =>
+            `<li><a href="#/hymns/${n}"><b>${n}</b> ${esc(name)}</a></li>`).join('') + '</ul>',
+        };
+      }
+      default:
+        return {
+          title: '연도 · 위령기도',
+          home: true,
+          html: '<ul class="menu">' + MENU.map(([path, label, note]) =>
+            `<li><a href="#/${path}"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</a></li>`).join('') +
+            '</ul>' + installGuide() + '<footer>출처: 워싱톤 한인 천주교회 「상장 예식」</footer>',
+        };
+    }
+  }
+
+  function show({ keepScroll = false } = {}) {
+    const y = scrollY;
+    sectionCount = 0;
+    const page = route();
+    $('#view').innerHTML = page.html;
+    $('#title').textContent = page.title;
+    document.title = page.title;
+    $('#home').style.visibility = page.home ? 'hidden' : 'visible';
+
+    const who = $('#who');
+    who.hidden = !state.name;
+    who.textContent = state.name ? `고인: ${state.name}` : '';
+
+    const items = $$('#view h2[data-toc]');
+    $('#tocButton').hidden = items.length < 2;
+    $('#tocList').innerHTML = items.map((h) =>
+      `<li><button type="button" data-goto="${h.id}">${esc(h.dataset.toc)}</button></li>`).join('');
+
+    applyMode();
+    scrollTo(0, keepScroll ? y : 0);
+  }
+
+  // ---- 설정 반영 -------------------------------------------------------------
+  function applyMode() {
+    document.body.dataset.mode = state.mode;
+    $$('button[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+  }
+
+  function applySize() {
+    document.documentElement.dataset.size = state.size;
+    $$('#sizes button').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.size) === state.size));
+  }
+
+  let lock = null;
+  async function applyWake() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      if (state.wake && document.visibilityState === 'visible') {
+        if (!lock || lock.released) lock = await navigator.wakeLock.request('screen');
+      } else if (lock) {
+        await lock.release();
+        lock = null;
+      }
+    } catch { /* 절전 모드 등에서는 거부될 수 있다 */ }
+  }
+
+  // ---- 이벤트 ----------------------------------------------------------------
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
+    if (!button) return;
+    const { mode, goto: target, size, prayer, vigil } = button.dataset;
+
+    if (mode) {
+      const section = button.closest('section');
+      state.mode = mode;
+      store.set('mode', mode);
+      applyMode();
+      section.scrollIntoView();
+    } else if (target) {
+      $('#toc').close();
+      document.getElementById(target).scrollIntoView();
+    } else if (size !== undefined) {
+      state.size = Number(size);
+      store.set('size', size);
+      applySize();
+    } else if (prayer || vigil) {
+      if (prayer) state.prayer = prayer;
+      if (vigil) state.vigil = vigil;
+      show({ keepScroll: true });
+    } else if (button.id === 'tocButton') {
+      $('#toc').showModal();
+    } else if (button.id === 'settingsButton') {
+      $('#name').value = state.name;
+      $('#settings').showModal();
+    } else if (button.id === 'clearName') {
+      $('#name').value = '';
+      setName('');
+    } else if (button.id === 'installButton') {
+      installPrompt?.prompt();
+      installPrompt = null; // 한 번만 쓸 수 있다
+    } else if (button.id === 'openOutside') {
+      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+    } else if (button.classList.contains('close')) {
+      button.closest('dialog').close();
+    }
+  });
+
+  function setName(value) {
+    const name = value.trim();
+    if (name === state.name) return;
+    state.name = name;
+    store.set('name', name);
+    show({ keepScroll: true });
+  }
+
+  $('#name').addEventListener('input', (e) => setName(e.target.value));
+  $('#name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#settings').close(); });
+
+  $('#wakeRow').hidden = !('wakeLock' in navigator);
+  $('#wake').checked = state.wake;
+  $('#wake').addEventListener('change', (e) => {
+    state.wake = e.target.checked;
+    store.set('wake', state.wake ? '1' : '0');
+    applyWake();
+  });
+
+  // 설치 가능 여부는 화면을 그린 뒤에 알려지므로 첫 화면을 다시 그린다
+  const refreshHome = () => {
+    if (!/^#?\/?$/.test(location.hash)) return;
+    const open = $('.install')?.open;
+    show({ keepScroll: true });
+    if (open) $('.install')?.setAttribute('open', '');
+  };
+  addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    refreshHome();
+  });
+  addEventListener('appinstalled', () => {
+    installPrompt = null;
+    refreshHome();
+  });
+
+  document.addEventListener('visibilitychange', applyWake);
+  addEventListener('hashchange', () => {
+    $$('dialog[open]').forEach((d) => d.close());
+    show();
+  });
+
+  applySize();
+  show();
+  applyWake();
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

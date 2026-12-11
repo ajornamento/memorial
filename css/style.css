@@ -1,0 +1,204 @@
+:root {
+  --ink: #1d1b22;
+  --soft: #6a6573;
+  --paper: #fff;
+  --line: #e2dfe6;
+  --brand: #2f2a45;
+  --tint: #f4f2f8;
+  --accent: #7a2e3b;
+  font-size: 18px;
+  scroll-padding-top: 4rem;
+}
+:root[data-size="0"] { font-size: 16px; }
+:root[data-size="2"] { font-size: 21px; }
+:root[data-size="3"] { font-size: 25px; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 상단 바: 글자 크기를 키워도 높이가 크게 늘지 않도록 px 사용 */
+#bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.3;
+}
+#heading { flex: 1; min-width: 0; text-align: center; }
+#heading strong { display: block; }
+#who { display: block; font-size: 13px; color: #f3e9cf; }
+#bar a, #bar button {
+  min-width: 48px;
+  padding: 9px 8px;
+  border: 1px solid #ffffff55;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+  text-decoration: none;
+}
+
+main { max-width: 40rem; margin: 0 auto; padding: 1rem 0.9rem calc(5rem + env(safe-area-inset-bottom)); }
+
+h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 2.2rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--brand);
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+h2 em { font-size: 0.75em; font-style: normal; font-weight: 400; color: var(--soft); white-space: nowrap; }
+main > h2:first-child { margin-top: 0; }
+a { color: var(--brand); }
+p { margin: 0 0 0.9rem; }
+
+.sub, .ref { color: var(--soft); font-size: 0.85rem; }
+.sub { margin-top: -0.4rem; }
+.ref { text-align: right; }
+.rubric { padding-left: 0.7rem; border-left: 3px solid var(--line); color: var(--soft); font-size: 0.85rem; }
+
+/* 화자 표시: ○ 남 · ● 여 · ＋ 주례 · ◎ 전체 */
+.say { display: flex; gap: 0.45rem; margin-bottom: 0.9rem; }
+.say p { flex: 1; margin: 0; }
+.say .mark { flex: none; width: 1.1em; text-align: center; font-weight: 700; }
+.say.leader .mark { color: var(--accent); }
+.say.women { padding: 0.15rem 0; background: var(--tint); border-radius: 6px; }
+.say.all { font-weight: 700; }
+
+.blank { white-space: nowrap; }
+.name { color: var(--accent); }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0 0 1.2rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--tint);
+  border-radius: 8px;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.litany { margin: 0 0 0.9rem; padding: 0; list-style: none; }
+.litany li { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.litany span { display: block; }
+.litany .answer { padding-left: 1.2em; color: var(--soft); font-size: 0.85em; }
+
+.seg { display: flex; margin: 0 0 0.9rem; }
+.seg button {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--brand);
+  border-left-width: 0;
+  background: var(--paper);
+  color: var(--brand);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.seg button:first-child { border-left-width: 1px; border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+
+body[data-mode="score"] .lyrics,
+body[data-mode="lyrics"] .score { display: none; }
+
+/* 악보는 화면 폭을 최대한 쓴다 */
+.score, .hymn { margin: 0 -0.7rem; }
+.score img, .hymn img { display: block; width: 100%; height: auto; margin-bottom: 0.6rem; }
+
+details { margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 0.8rem; }
+details summary { padding: 0.7rem 0; cursor: pointer; color: var(--soft); }
+details h2 { margin-top: 0; }
+
+.menu { margin: 0; padding: 0; list-style: none; }
+.menu a {
+  display: block;
+  margin-bottom: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--ink);
+  text-decoration: none;
+}
+.menu small { display: block; color: var(--soft); font-size: 0.75rem; }
+.install h3 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; }
+.install ol { margin: 0 0 0.9rem; padding-left: 1.3rem; }
+.install li { margin-bottom: 0.3rem; }
+.install button {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 0.8rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+}
+.next { margin-top: 2rem; text-align: center; }
+footer { margin-top: 2rem; color: var(--soft); font-size: 0.7rem; text-align: center; }
+
+dialog {
+  width: min(92vw, 24rem);
+  max-height: 85vh;
+  padding: 1rem;
+  border: 0;
+  border-radius: 12px;
+  color: var(--ink);
+}
+dialog::backdrop { background: #0008; }
+dialog h2 { margin-top: 0; }
+dialog label, dialog .label { display: block; margin: 0 0 0.3rem; font-size: 0.85rem; font-weight: 700; }
+.row { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; }
+.row.seg { gap: 0; margin-bottom: 1rem; }
+.hint { color: var(--soft); font-size: 0.75rem; }
+dialog input[type="text"] { flex: 1; min-width: 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+dialog .row > button:not([data-size]), dialog .close {
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+dialog .close { width: 100%; margin-top: 0.8rem; background: var(--brand); color: #fff; }
+dialog label.check { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.check input { width: 1.2rem; height: 1.2rem; }
+#tocList { margin: 0; padding: 0; list-style: none; }
+#tocList button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4rem 0.2rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
