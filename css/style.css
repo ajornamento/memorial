@@ -82,6 +82,21 @@ main > h2:first-child { margin-top: 0; }
 a { color: var(--brand); }
 p { margin: 0 0 0.9rem; }
 
+/* 연도의 기도마다 맨 위에 두는 목록 */
+.jump { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 2.2rem 0 0; }
+.jump button {
+  min-height: 36px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--soft);
+  font: inherit;
+  font-size: 0.72rem;
+}
+.jump button[aria-current] { border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 700; }
+.jump + h2 { margin-top: 0.7rem; }
+
 .sub, .ref { color: var(--soft); font-size: 0.85rem; }
 .sub { margin-top: -0.4rem; }
 .ref { text-align: right; }
@@ -141,7 +156,8 @@ p { margin: 0 0 0.9rem; }
   font: inherit;
   font-size: 0.8rem;
 }
-.pitch .play { width: 100%; border-color: var(--brand); font-weight: 700; }
+.pitch .play { flex: 1; border-color: var(--brand); font-weight: 700; }
+.pitch .stop { min-width: 30%; border-color: var(--brand); white-space: nowrap; }
 .pitch [data-pitch] { flex: 1; white-space: nowrap; }
 .pitch .notes, .pitch .hint { width: 100%; margin: 0; text-align: center; }
 .pitch .notes small { font-size: 0.7em; } /* 반 박 */

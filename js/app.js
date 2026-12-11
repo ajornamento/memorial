@@ -87,10 +87,10 @@
 
   // ---- 음 잡기 ---------------------------------------------------------------
   // 연도 가락은 모두 "시"에서 시작해 "미"를 중심으로 부른다.
-  // 시편 63 악보 첫 줄("주 하느님 이 목숨 다하도록")을 그대로 들려준다
+  // 시편 63 악보 첫 줄("주 하느님 이 목숨 다하도록")에 끝 네 음("하나이다")을 이어 들려준다
   const BEAT = 0.7; // 한 박(초)
   const SOUNDS = { 시: 246.94, 미: 329.63, 솔: 392 };
-  const NOTES = '시 미- 미 미- 미 미 미- 미 미- 미 미- 미- 솔-'.split(' ') // '-'는 반 박
+  const NOTES = '시 미- 미 미- 미 미 미- 미 미- 미 미- 미- 솔- 미- 시 미- 미'.split(' ') // '-'는 반 박
     .map((n) => [n[0], n.endsWith('-') ? 0.5 : 1]);
   const PITCH_LIMIT = 6;
 
@@ -100,6 +100,7 @@
 
   const pitchBar = () => `<div class="pitch">
     <button type="button" class="play">♪ 음 듣기</button>
+    <button type="button" class="stop">■ 정지</button>
     <p class="notes">${NOTES.map(([note, beats]) => (beats < 1 ? `<small>${note}</small>` : `<span>${note}</span>`)).join(' ')}</p>
     <button type="button" data-pitch="-1">− 낮게</button>
     <button type="button" data-pitch="0">원래 음</button>
@@ -109,12 +110,17 @@
 
   let audio = null;
   let playing = [];
+  function stopTone() {
+    playing.forEach((o) => o.stop()); // 아직 시작하지 않은 음도 취소된다
+    playing = [];
+  }
+
   function playTone() {
     const Context = self.AudioContext || self.webkitAudioContext;
     if (!Context) return;
     audio ??= new Context();
     audio.resume();
-    playing.forEach((o) => o.stop()); // 다시 누르면 처음부터
+    stopTone(); // 다시 누르면 처음부터
     const ratio = 2 ** (state.pitch / 12);
     let next = audio.currentTime + 0.05;
     playing = NOTES.map(([note, beats]) => {
@@ -197,6 +203,21 @@
     ].join('');
   }
 
+  // 연도에서는 기도마다 맨 위에 전체 목록을 두어 바로 옮겨 갈 수 있게 한다
+  function addJumpLists(items) {
+    items.forEach((current) => {
+      current.insertAdjacentHTML('beforebegin', `<nav class="jump" aria-label="기도 목록">${items.map((h) =>
+        `<button type="button" data-goto="${h.id}"${h === current ? ' aria-current="true"' : ''}>${esc(h.dataset.toc)}</button>`).join('')}</nav>`);
+    });
+  }
+
+  // 목록이 있는 기도는 목록부터 보이게 옮긴다
+  function jumpTo(id) {
+    const title = document.getElementById(id);
+    const list = title.previousElementSibling;
+    (list?.matches('.jump') ? list : title).scrollIntoView();
+  }
+
   // ---- 홈 화면에 추가 안내 ----------------------------------------------------
   let installPrompt = null; // 안드로이드 크롬 등에서 바로 설치할 수 있을 때
 
@@ -273,8 +294,8 @@
     switch (page) {
       case 'yeondo':
         return arg === 'short'
-          ? { title: '짧은 연도', html: yeondo(false) }
-          : { title: '긴 연도', html: yeondo(true) };
+          ? { title: '짧은 연도', jump: true, html: yeondo(false) }
+          : { title: '긴 연도', jump: true, html: yeondo(true) };
       case 'vigil':
         return {
           title: '밤샘예식',
@@ -312,6 +333,7 @@
 
   function show({ keepScroll = false } = {}) {
     const y = scrollY;
+    stopTone(); // 다른 화면으로 가면 소리를 끊는다
     sectionCount = 0;
     const page = route();
     $('#view').innerHTML = page.html;
@@ -328,6 +350,7 @@
     $('#tocButton').hidden = items.length < 2;
     $('#tocList').innerHTML = items.map((h) =>
       `<li><button type="button" data-goto="${h.id}">${esc(h.dataset.toc)}</button></li>`).join('');
+    if (page.jump) addJumpLists(items);
 
     applyMode();
     scrollTo(0, keepScroll ? y : 0);
@@ -368,6 +391,8 @@
       changePitch(Number(pitch));
     } else if (button.classList.contains('play')) {
       playTone();
+    } else if (button.classList.contains('stop')) {
+      stopTone();
     } else if (mode) {
       const section = button.closest('section');
       state.mode = mode;
@@ -376,7 +401,7 @@
       section.scrollIntoView();
     } else if (target) {
       $('#toc').close();
-      document.getElementById(target).scrollIntoView();
+      jumpTo(target);
     } else if (size !== undefined) {
       state.size = Number(size);
       store.set('size', size);
