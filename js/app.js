@@ -87,9 +87,11 @@
 
   // ---- 음 잡기 ---------------------------------------------------------------
   // 연도 가락은 모두 "시"에서 시작해 "미"를 중심으로 부른다.
-  // 악보 첫머리(♩♪♩♪)처럼 시(한 박) 미(반 박) 미(한 박) 미(반 박)를 들려준다
+  // 시편 63 악보 첫 줄("주 하느님 이 목숨 다하도록")을 그대로 들려준다
   const BEAT = 0.7; // 한 박(초)
-  const NOTES = [[246.94, 1], [329.63, 0.5], [329.63, 1], [329.63, 0.5]]; // [주파수, 박]
+  const SOUNDS = { 시: 246.94, 미: 329.63, 솔: 392 };
+  const NOTES = '시 미- 미 미- 미 미 미- 미 미- 미 미- 미- 솔-'.split(' ') // '-'는 반 박
+    .map((n) => [n[0], n.endsWith('-') ? 0.5 : 1]);
   const PITCH_LIMIT = 6;
 
   const pitchLabel = () => (state.pitch
@@ -97,8 +99,10 @@
     : '악보대로');
 
   const pitchBar = () => `<div class="pitch">
+    <button type="button" class="play">♪ 음 듣기</button>
+    <p class="notes">${NOTES.map(([note, beats]) => (beats < 1 ? `<small>${note}</small>` : `<span>${note}</span>`)).join(' ')}</p>
     <button type="button" data-pitch="-1">− 낮게</button>
-    <button type="button" class="play">♪ 음 듣기 (시 미 미 미)</button>
+    <button type="button" data-pitch="0">원래 음</button>
     <button type="button" data-pitch="1">높게 +</button>
     <p class="hint">기준 높이: <span class="level">${pitchLabel()}</span></p>
   </div>`;
@@ -113,14 +117,14 @@
     playing.forEach((o) => o.stop()); // 다시 누르면 처음부터
     const ratio = 2 ** (state.pitch / 12);
     let next = audio.currentTime + 0.05;
-    playing = NOTES.map(([frequency, beats]) => {
+    playing = NOTES.map(([note, beats]) => {
       const start = next;
       next += beats * BEAT;
       const length = beats * BEAT - 0.05; // 같은 음이 이어져도 구분되게 잠깐 쉰다
       const oscillator = audio.createOscillator();
       const gain = audio.createGain();
       oscillator.type = 'triangle';
-      oscillator.frequency.value = frequency * ratio;
+      oscillator.frequency.value = SOUNDS[note] * ratio;
       // 시작과 끝을 부드럽게 해서 '딱' 소리를 없앤다
       gain.gain.setValueAtTime(0, start);
       gain.gain.linearRampToValueAtTime(0.5, start + 0.04);
@@ -133,8 +137,8 @@
     });
   }
 
-  function changePitch(step) {
-    state.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, state.pitch + step));
+  function changePitch(step) { // 0이면 원래 음(악보대로)으로
+    state.pitch = step ? Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, state.pitch + step)) : 0;
     store.set('pitch', state.pitch);
     $$('.pitch .level').forEach((el) => { el.textContent = pitchLabel(); });
   }

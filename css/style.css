@@ -141,12 +141,10 @@ p { margin: 0 0 0.9rem; }
   font: inherit;
   font-size: 0.8rem;
 }
-.pitch .play { flex: 1; border-color: var(--brand); font-weight: 700; }
-.pitch .hint { width: 100%; margin: 0; text-align: center; }
-/* 큰 글자에서는 "음 듣기"를 윗줄 전체에 두고 낮게·높게를 아래에 나란히 */
-:root[data-size="2"] .pitch .play, :root[data-size="3"] .pitch .play { order: -1; flex-basis: 100%; }
-:root[data-size="2"] .pitch [data-pitch], :root[data-size="3"] .pitch [data-pitch] { flex: 1; }
-:root[data-size="2"] .pitch .hint, :root[data-size="3"] .pitch .hint { order: 1; }
+.pitch .play { width: 100%; border-color: var(--brand); font-weight: 700; }
+.pitch [data-pitch] { flex: 1; white-space: nowrap; }
+.pitch .notes, .pitch .hint { width: 100%; margin: 0; text-align: center; }
+.pitch .notes small { font-size: 0.7em; } /* 반 박 */
 
 body[data-mode="score"] .lyrics,
 body[data-mode="lyrics"] .score { display: none; }

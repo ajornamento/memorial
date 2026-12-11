@@ -1,5 +1,5 @@
 // 상장예식 PDF의 글자 층을 앱 본문(js/content/book.js)으로 바꾼다.
-// 글자는 원문 그대로 두고 줄 구조만 정리한다. 실행: node build-text.mjs
+// 글자는 FIXES의 교정 말고는 원문 그대로 두고 줄 구조만 정리한다. 실행: node build-text.mjs
 //
 // 본문 표기법 (js/app.js 가 해석):
 //   ## 제목 | 부제 | 자세      <지시문>        + ○ ● ◎ 화자
@@ -113,6 +113,25 @@ const sections = {
   mass: convert([64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76]),
   burial: convert([77, 78, 79, 80, 81, 82, 83]),
 };
+
+// 책자와 다르게 싣는 교정 [부분, 책자 표현, 현행 표현]
+const FIXES = [
+  // 2017년 『로마 미사 경본』의 신자 응답
+  ['mass', '또한 사제와 함께.', '또한 사제의 영과 함께.'],
+  // 하관예식은 공식 문구를 확인하기 전까지 두 응답을 함께 보인다
+  ['burial', '또한 사제와 함께.', '또한 사제와 함께(또한 사제의 영과 함께).'],
+  // 새 『성경』 표기
+  ['vigilKo', '고린토', '코린토'],
+  ['mass', '고린토', '코린토'],
+  ['burial', '고린토', '코린토'],
+  // 성경의 소제목이 독서 본문에 섞인 것
+  ['reading', '살아 계신 구원자 그러나', '그러나'],
+  ['mass', '살아 계신 구원자 그러나', '그러나'],
+];
+for (const [key, from, to] of FIXES) {
+  if (!sections[key].includes(from)) throw new Error(`교정 대상 없음: ${key} ${from}`);
+  sections[key] = sections[key].replaceAll(from, to);
+}
 
 let js = '// tools/build-text.mjs 가 상장예식 PDF에서 만든 파일\nwindow.BOOK = {\n';
 for (const [key, body] of Object.entries(sections)) {
