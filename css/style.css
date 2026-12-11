@@ -173,6 +173,12 @@ details { margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 8px; p
 details summary { padding: 0.7rem 0; cursor: pointer; color: var(--soft); }
 details h2 { margin-top: 0; }
 
+.leader, .occasion { margin: 1.2rem 0; }
+.leader .seg, .occasion .seg { margin-bottom: 0.8rem; }
+/* 단추가 넷이라 두 줄로 놓는다 */
+.occasion .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.occasion .seg button { border-width: 1px; border-radius: 8px; }
+
 .reading { margin: 1.2rem 0; padding: 0.7rem 0.8rem 0; border: 1px solid var(--line); border-radius: 8px; }
 .reading .label { margin-bottom: 0.5rem; color: var(--soft); }
 .reading .seg { margin-bottom: 0.8rem; }

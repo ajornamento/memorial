@@ -22,6 +22,8 @@
     prayer: 'prayerGeneral',
     vigil: 'vigilKo',
     reading: '', // 펼친 독서. 비어 있으면 접힘
+    leader: 'lay', // 시작 기도를 주례하는 사람
+    occasion: 'funeral', // 짧은 위령기도에서 고른 기도문
   };
 
   // ---- 이름과 조사 ---------------------------------------------------------
@@ -207,18 +209,45 @@
     <div>${render(self.BOOK[state.prayer], { toc: false })}</div>
   </section>`;
 
-  // 제 1 독서: 욥기와 로마서 가운데 골라 본다 (본문은 "<또는>"을 사이에 두고 이어져 있다)
+  // 시작 기도: 성호경 자리를 주례자에 따라 골라 본다 (사제 주례는 책자에 없다)
+  const SIGN = '+ 성부와 성자와 성령의 이름으로.\n\n◎ 아멘.';
+  const LEADERS = [
+    ['lay', '평신도 주례', `<평신도가 주례할 때에는 십자 성호를 긋고 다음과 같이 기도한다.>\n\n${SIGN}`],
+    ['priest', '사제 주례', `<사제가 주례할 때에는 다음과 같이 시작한다.>\n\n${SIGN}\n\n+ 하느님 우리 아버지와 주 예수 그리스도께서 내리시는 은총과 평화가 여러분과 함께.\n\n◎ 또한 사제의 영과 함께.`],
+  ];
+
+  function opening() {
+    const [before, after] = self.BOOK.start.split(SIGN);
+    return `${render(before)}
+      <div class="leader">
+        <div class="seg">${LEADERS.map(([key, label]) =>
+    `<button type="button" data-leader="${key}" aria-pressed="${state.leader === key}">${label}</button>`).join('')}</div>
+        ${LEADERS.map(([key, , body]) =>
+    `<div data-who="${key}"${state.leader === key ? '' : ' hidden'}>${render(body)}</div>`).join('')}
+      </div>
+      ${render(`<누가 주례하든지 필요하면 다음의 인사말을 한다.>\n\n${after.trim()}`)}`;
+  }
+
+  function chooseLeader(key) {
+    state.leader = key;
+    $$('button[data-leader]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.leader === key));
+    $$('[data-who]').forEach((el) => { el.hidden = el.dataset.who !== key; });
+  }
+
+  // 독서: 욥기, 로마서, 요한 복음 가운데 골라 본다 (본문은 "<또는>"을 사이에 두고 이어져 있다)
   function readings() {
     const [title, ...blocks] = self.BOOK.reading.trim().split(/\n\s*\n/);
-    const or = blocks.indexOf('<또는>');
-    const closing = blocks.at(-1); // 두 독서에 공통인 안내
-    const sub = title.split('|')[1].trim(); // 욥기의 소제목
+    const closing = blocks.pop(); // 모든 독서에 공통인 안내
+    const [job, romans, [johnSub, ...john]] = blocks.join('\n\n').split('\n\n<또는>\n\n')
+      .map((part) => part.split('\n\n'));
+    const sub = (text) => `<p class="sub">${esc(text)}</p>`;
     const choices = [
-      ['job', '욥기', `<p class="sub">${esc(sub)}</p>`, blocks.slice(0, or)],
-      ['romans', '로마서', '', blocks.slice(or + 1, -1)],
+      ['job', '욥기', sub(title.split('|')[1].trim()), job],
+      ['romans', '로마서', '', romans],
+      ['john', '요한 복음', sub(johnSub), john],
     ];
     return `<div class="reading">
-      <p class="label">제 1 독서 (필요할 때)</p>
+      <p class="label">독서 (필요할 때)</p>
       <div class="seg">${choices.map(([key, label]) =>
     `<button type="button" data-reading="${key}" aria-pressed="${state.reading === key}">${label}</button>`).join('')}</div>
       ${choices.map(([key, , head, body]) =>
@@ -242,8 +271,10 @@
   function yeondo(long) {
     return [
       legend,
-      render(self.BOOK.start),
+      opening(),
       readings(),
+      // 소제목은 위쪽 기도 목록에 넣지 않는다
+      render('## 죄의 용서와 자비를 구함\n\n<이어서 다음의 시편과 찬가를 한다.>', { toc: false }),
       long ? sung('ps62') : '',
       sung('ps129'),
       sung('ps50'),
@@ -254,6 +285,36 @@
       render(self.BOOK.closing),
       hymnFooter,
     ].join('');
+  }
+
+  // 짧은 위령기도: 마지막 기도문은 때에 따라 하나를 골라 바친다
+  function brief() {
+    const text = self.BRIEF;
+    return [
+      legend,
+      render(text.open),
+      sung('ps129'),
+      render(text.after129),
+      sung('ps50'),
+      render(text.after50),
+      `<div class="occasion">
+        <div class="seg">${text.prayers.map(([key, label]) =>
+    `<button type="button" data-occasion="${key}" aria-pressed="${state.occasion === key}">${label}</button>`).join('')}</div>
+        ${text.prayers.map(([key, , body]) =>
+    `<div data-when="${key}"${state.occasion === key ? '' : ' hidden'}>${render(body)}</div>`).join('')}
+      </div>`,
+      render(text.beforeLords),
+      sung('lords'),
+      render(text.hailMary),
+      render(text.end),
+      hymnFooter,
+    ].join('');
+  }
+
+  function chooseOccasion(key) {
+    state.occasion = key;
+    $$('button[data-occasion]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.occasion === key));
+    $$('[data-when]').forEach((el) => { el.hidden = el.dataset.when !== key; });
   }
 
   // 연도에서는 기도마다 맨 위에 전체 목록을 두어 바로 옮겨 갈 수 있게 한다
@@ -362,8 +423,9 @@
   </div>`;
 
   const MENU = [
-    ['yeondo/long', '긴 연도', '시편 · 성인 호칭 기도 · 찬미와 간구'],
-    ['yeondo/short', '짧은 연도', '시편 130 · 51 · 기도문'],
+    ['yeondo/long', '위령기도', '시작 기도 · 독서 · 시편 3편(63·130·51) · 성인 호칭 기도 · 기도문(문상객·자녀·친구) · 찬미와 간구 · 주님의 기도 · 마침 기도'],
+    ['yeondo/short', '위령기도(짧게)', '시작 기도 · 독서 · 시편 2편(130·51) · 기도문(문상객·자녀·친구) · 주님의 기도 · 마침 기도'],
+    ['yeondo/brief', '짧은 위령기도', '시작 기도 · 시편 2편(130·51) · 때에 따른 기도문 · 주님의 기도 · 성모송 · 마침 기도'],
     ['hymns', '위령 성가', '악보 11곡'],
     ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
     ['mass', '장례미사', ''],
@@ -374,9 +436,10 @@
     const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
     switch (page) {
       case 'yeondo':
+        if (arg === 'brief') return { title: '짧은 위령기도', jump: true, html: brief() };
         return arg === 'short'
-          ? { title: '짧은 연도', jump: true, html: yeondo(false) }
-          : { title: '긴 연도', jump: true, html: yeondo(true) };
+          ? { title: '위령기도(짧게)', jump: true, html: yeondo(false) }
+          : { title: '위령기도', jump: true, html: yeondo(true) };
       case 'vigil':
         return {
           title: '밤샘예식',
@@ -466,9 +529,13 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch, reading } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion } = button.dataset;
 
-    if (reading) {
+    if (occasion) {
+      chooseOccasion(occasion);
+    } else if (leader) {
+      chooseLeader(leader);
+    } else if (reading) {
       chooseReading(reading);
     } else if (pitch) {
       changePitch(Number(pitch));
