@@ -86,22 +86,36 @@
   }
 
   // ---- 음 잡기 ---------------------------------------------------------------
-  // 연도 가락은 모두 "시"에서 시작해 "미"를 중심으로 부른다.
-  // 시편 63 악보 첫 줄("주 하느님 이 목숨 다하도록")에 끝 네 음("하나이다")을 이어 들려준다
-  const BEAT = 0.7; // 한 박(초)
-  const SOUNDS = { 시: 246.94, 미: 329.63, 솔: 392 };
-  const NOTES = '시 미- 미 미- 미 미 미- 미 미- 미 미- 미- 솔- 미- 시 미- 미'.split(' ') // '-'는 반 박
-    .map((n) => [n[0], n.endsWith('-') ? 0.5 : 1]);
+  // 악보마다 첫 소절(js/content/yeondo.js 의 TUNES)을 들려준다
+  const BEAT = 0.8; // 한 박(초)
   const PITCH_LIMIT = 6;
+  const STEPS = { C: [0, '도'], D: [2, '레'], E: [4, '미'], F: [5, '파'], G: [7, '솔'], A: [9, '라'], B: [11, '시'] };
+  const ACCIDENTALS = { '#': [1, '♯'], b: [-1, '♭'], '': [0, ''] };
+
+  // 'Bb4/.5' → { frequency, beats, label }. 쉼표는 frequency 0
+  function parseTune(tune) {
+    return tune.split(' ').filter((t) => t !== '|').map((token) => {
+      const [pitch, beats = 1] = token.split('/');
+      if (pitch === 'R') return { frequency: 0, beats: Number(beats), label: '' };
+      const [, step, accidental, octave] = pitch.match(/^([A-G])([#b]?)(\d)$/);
+      const midi = 12 * (Number(octave) + 1) + STEPS[step][0] + ACCIDENTALS[accidental][0];
+      return {
+        frequency: 440 * 2 ** ((midi - 69) / 12),
+        beats: Number(beats),
+        label: STEPS[step][1] + ACCIDENTALS[accidental][1],
+      };
+    });
+  }
 
   const pitchLabel = () => (state.pitch
     ? `악보보다 반음 ${Math.abs(state.pitch)}개 ${state.pitch < 0 ? '낮게' : '높게'}`
     : '악보대로');
 
-  const pitchBar = () => `<div class="pitch">
+  const pitchBar = (key) => `<div class="pitch" data-tune="${key}">
     <button type="button" class="play">♪ 음 듣기</button>
     <button type="button" class="stop">■ 정지</button>
-    <p class="notes">${NOTES.map(([note, beats]) => (beats < 1 ? `<small>${note}</small>` : `<span>${note}</span>`)).join(' ')}</p>
+    <p class="notes">${parseTune(self.TUNES[key]).filter((n) => n.label)
+    .map(({ label, beats }) => (beats < 1 ? `<small>${label}</small>` : `<span>${label}</span>`)).join(' ')}</p>
     <button type="button" data-pitch="-1">− 낮게</button>
     <button type="button" data-pitch="0">원래 음</button>
     <button type="button" data-pitch="1">높게 +</button>
@@ -115,7 +129,7 @@
     playing = [];
   }
 
-  function playTone() {
+  function playTone(key) {
     const Context = self.AudioContext || self.webkitAudioContext;
     if (!Context) return;
     audio ??= new Context();
@@ -123,14 +137,15 @@
     stopTone(); // 다시 누르면 처음부터
     const ratio = 2 ** (state.pitch / 12);
     let next = audio.currentTime + 0.05;
-    playing = NOTES.map(([note, beats]) => {
+    playing = parseTune(self.TUNES[key]).flatMap(({ frequency, beats }) => {
       const start = next;
       next += beats * BEAT;
+      if (!frequency) return []; // 쉼표는 시간만 보낸다
       const length = beats * BEAT - 0.05; // 같은 음이 이어져도 구분되게 잠깐 쉰다
       const oscillator = audio.createOscillator();
       const gain = audio.createGain();
       oscillator.type = 'triangle';
-      oscillator.frequency.value = SOUNDS[note] * ratio;
+      oscillator.frequency.value = frequency * ratio;
       // 시작과 끝을 부드럽게 해서 '딱' 소리를 없앤다
       gain.gain.setValueAtTime(0, start);
       gain.gain.linearRampToValueAtTime(0.5, start + 0.04);
@@ -164,7 +179,7 @@
         <button type="button" data-mode="score">악보</button>
         <button type="button" data-mode="lyrics">가사</button>
       </div>
-      ${pitchBar()}
+      ${pitchBar(key)}
       <div class="score">${song.scores.map((id, i) => image(id, `${song.title} 악보 ${i + 1}`)).join('')}</div>
       <div class="lyrics">${render(song.lyrics)}</div>
     </section>`;
@@ -337,7 +352,7 @@
           const [n, name, id] = hymn;
           return {
             title: `성가 ${n}`,
-            html: `<div class="hymn">${image(id, `성가 ${n} ${name}`)}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`,
+            html: `${pitchBar(`h${n}`)}<div class="hymn">${image(id, `성가 ${n} ${name}`)}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`,
           };
         }
         return {
@@ -416,7 +431,7 @@
     if (pitch) {
       changePitch(Number(pitch));
     } else if (button.classList.contains('play')) {
-      playTone();
+      playTone(button.closest('.pitch').dataset.tune);
     } else if (button.classList.contains('stop')) {
       stopTone();
     } else if (mode) {
