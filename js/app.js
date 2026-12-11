@@ -24,6 +24,7 @@
     reading: '', // 펼친 독서. 비어 있으면 접힘
     leader: 'lay', // 시작 기도를 주례하는 사람
     occasion: 'funeral', // 짧은 위령기도에서 고른 기도문
+    lordsShow: 'lyrics', // 짧은 위령기도의 주님의 기도: 가사 또는 악보
   };
 
   // ---- 이름과 조사 ---------------------------------------------------------
@@ -184,15 +185,17 @@
     return `<img src="img/score/${id}.png" width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy">`;
   };
 
-  function sung(key) {
+  // lyricsFirst: 가사 단추를 앞에 두고 가사부터 보인다. 다른 노래의 악보/가사 선택은 따르지 않는다
+  function sung(key, { lyricsFirst = false } = {}) {
     const song = self.YEONDO[key];
-    return `<section class="sung">
+    const tab = (mode, label) => (lyricsFirst
+      ? `<button type="button" data-show="${mode}" aria-pressed="${state.lordsShow === mode}">${label}</button>`
+      : `<button type="button" data-mode="${mode}">${label}</button>`);
+    const tabsInOrder = [tab('score', '악보'), tab('lyrics', '가사')];
+    return `<section class="sung"${lyricsFirst ? ` data-own="${state.lordsShow}"` : ''}>
       ${heading(song.title)}
       ${song.rubric ? `<p class="rubric">${esc(song.rubric)}</p>` : ''}
-      <div class="seg mode">
-        <button type="button" data-mode="score">악보</button>
-        <button type="button" data-mode="lyrics">가사</button>
-      </div>
+      <div class="seg mode">${(lyricsFirst ? tabsInOrder.reverse() : tabsInOrder).join('')}</div>
       ${pitchBar(key)}
       <div class="score">${song.scores.map((id, i) => image(id, `${song.title} 악보 ${i + 1}`)).join('')}</div>
       <div class="lyrics">${render(song.lyrics)}</div>
@@ -263,7 +266,7 @@
   }
 
   const legend = `<ul class="legend">
-    <li><b>＋</b> 사제·주례</li><li><b>○</b> 남자 교우</li><li><b>●</b> 여자 교우</li><li><b>◎</b> 전체</li>
+    <li><b>＋</b> 사제·주례</li><li><b>○</b> 선창</li><li><b>●</b> 후창</li><li><b>◎</b> 전체</li>
   </ul>`;
 
   const hymnFooter = '<p class="next"><a href="#/hymns">성수 뿌릴 때 부를 성가 →</a></p>';
@@ -290,9 +293,13 @@
   // 짧은 위령기도: 마지막 기도문은 때에 따라 하나를 골라 바친다
   function brief() {
     const text = self.BRIEF;
+    // 시작과 마침의 지시문은 위령기도(책자)의 것을 함께 보인다
+    const rubrics = (body) => body.trim().split(/\n\s*\n/).filter((block) => block.startsWith('<'));
+    const visit = rubrics(self.BOOK.start.split(SIGN)[0]);
+    const [before, after] = rubrics(self.BOOK.closing);
     return [
       legend,
-      render(text.open),
+      render(text.open.replace(SIGN, [...visit, SIGN].join('\n\n'))),
       sung('ps129'),
       render(text.after129),
       sung('ps50'),
@@ -304,9 +311,9 @@
     `<div data-when="${key}"${state.occasion === key ? '' : ' hidden'}>${render(body)}</div>`).join('')}
       </div>`,
       render(text.beforeLords),
-      sung('lords'),
+      sung('lords', { lyricsFirst: true }),
       render(text.hailMary),
-      render(text.end),
+      render(`${text.end.replace('## 마침 기도', `## 마침 기도\n\n${before}`).trim()}\n\n${after}`),
       hymnFooter,
     ].join('');
   }
@@ -529,9 +536,14 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown } = button.dataset;
 
-    if (occasion) {
+    if (shown) {
+      state.lordsShow = shown;
+      const section = button.closest('.sung');
+      section.dataset.own = shown;
+      section.querySelectorAll('button[data-show]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.show === shown));
+    } else if (occasion) {
       chooseOccasion(occasion);
     } else if (leader) {
       chooseLeader(leader);

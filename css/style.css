@@ -162,8 +162,10 @@ p { margin: 0 0 0.9rem; }
 .pitch .notes, .pitch .hint { width: 100%; margin: 0; text-align: center; }
 .pitch .notes small { font-size: 0.7em; } /* 반 박 */
 
-body[data-mode="score"] .lyrics,
-body[data-mode="lyrics"] .score { display: none; }
+body[data-mode="score"] .sung:not([data-own]) .lyrics,
+body[data-mode="lyrics"] .sung:not([data-own]) .score,
+.sung[data-own="score"] .lyrics,
+.sung[data-own="lyrics"] .score { display: none; }
 
 /* 악보는 화면 폭을 최대한 쓴다 */
 .score, .hymn { margin: 0 -0.7rem; }
