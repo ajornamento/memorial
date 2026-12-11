@@ -173,6 +173,11 @@ details { margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 8px; p
 details summary { padding: 0.7rem 0; cursor: pointer; color: var(--soft); }
 details h2 { margin-top: 0; }
 
+.reading { margin: 1.2rem 0; padding: 0.7rem 0.8rem 0; border: 1px solid var(--line); border-radius: 8px; }
+.reading .label { margin-bottom: 0.5rem; color: var(--soft); }
+.reading .seg { margin-bottom: 0.8rem; }
+.reading .sub { margin-top: 0; }
+
 .menu { margin: 0; padding: 0; list-style: none; }
 .menu a {
   display: block;

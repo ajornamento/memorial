@@ -21,6 +21,7 @@
     pitch: Number(store.get('pitch', '0')), // 악보 높이에서 올리거나 내린 반음 수
     prayer: 'prayerGeneral',
     vigil: 'vigilKo',
+    reading: '', // 펼친 독서. 비어 있으면 접힘
   };
 
   // ---- 이름과 조사 ---------------------------------------------------------
@@ -195,6 +196,32 @@
     <div>${render(self.BOOK[state.prayer], { toc: false })}</div>
   </section>`;
 
+  // 제 1 독서: 욥기와 로마서 가운데 골라 본다 (본문은 "<또는>"을 사이에 두고 이어져 있다)
+  function readings() {
+    const [title, ...blocks] = self.BOOK.reading.trim().split(/\n\s*\n/);
+    const or = blocks.indexOf('<또는>');
+    const closing = blocks.at(-1); // 두 독서에 공통인 안내
+    const sub = title.split('|')[1].trim(); // 욥기의 소제목
+    const choices = [
+      ['job', '욥기', `<p class="sub">${esc(sub)}</p>`, blocks.slice(0, or)],
+      ['romans', '로마서', '', blocks.slice(or + 1, -1)],
+    ];
+    return `<div class="reading">
+      <p class="label">제 1 독서 (필요할 때)</p>
+      <div class="seg">${choices.map(([key, label]) =>
+    `<button type="button" data-reading="${key}" aria-pressed="${state.reading === key}">${label}</button>`).join('')}</div>
+      ${choices.map(([key, , head, body]) =>
+    `<div data-text="${key}"${state.reading === key ? '' : ' hidden'}>${head}${render([...body, closing].join('\n\n'))}</div>`).join('')}
+    </div>`;
+  }
+
+  // 같은 것을 다시 누르면 접는다
+  function chooseReading(key) {
+    state.reading = state.reading === key ? '' : key;
+    $$('button[data-reading]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.reading === state.reading));
+    $$('[data-text]').forEach((el) => { el.hidden = el.dataset.text !== state.reading; });
+  }
+
   const legend = `<ul class="legend">
     <li><b>＋</b> 사제·주례</li><li><b>○</b> 남자 교우</li><li><b>●</b> 여자 교우</li><li><b>◎</b> 전체</li>
   </ul>`;
@@ -205,7 +232,7 @@
     return [
       legend,
       render(self.BOOK.start),
-      `<details><summary>제 1 독서 (필요할 때)</summary>${render(self.BOOK.reading, { toc: false })}</details>`,
+      readings(),
       long ? sung('ps62') : '',
       sung('ps129'),
       sung('ps50'),
@@ -426,9 +453,11 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading } = button.dataset;
 
-    if (pitch) {
+    if (reading) {
+      chooseReading(reading);
+    } else if (pitch) {
       changePitch(Number(pitch));
     } else if (button.classList.contains('play')) {
       playTone(button.closest('.pitch').dataset.tune);
