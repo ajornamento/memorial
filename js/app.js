@@ -18,6 +18,7 @@
     size: Number(store.get('size', '1')),
     mode: store.get('mode', 'score'),
     wake: store.get('wake', '1') === '1',
+    pitch: Number(store.get('pitch', '0')), // 악보 높이에서 올리거나 내린 반음 수
     prayer: 'prayerGeneral',
     vigil: 'vigilKo',
   };
@@ -84,6 +85,60 @@
     }).join('');
   }
 
+  // ---- 음 잡기 ---------------------------------------------------------------
+  // 연도 가락은 모두 "시"에서 시작해 "미"를 중심으로 부른다.
+  // 악보 첫머리(♩♪♩♪)처럼 시(한 박) 미(반 박) 미(한 박) 미(반 박)를 들려준다
+  const BEAT = 0.7; // 한 박(초)
+  const NOTES = [[246.94, 1], [329.63, 0.5], [329.63, 1], [329.63, 0.5]]; // [주파수, 박]
+  const PITCH_LIMIT = 6;
+
+  const pitchLabel = () => (state.pitch
+    ? `악보보다 반음 ${Math.abs(state.pitch)}개 ${state.pitch < 0 ? '낮게' : '높게'}`
+    : '악보대로');
+
+  const pitchBar = () => `<div class="pitch">
+    <button type="button" data-pitch="-1">− 낮게</button>
+    <button type="button" class="play">♪ 음 듣기 (시 미 미 미)</button>
+    <button type="button" data-pitch="1">높게 +</button>
+    <p class="hint">기준 높이: <span class="level">${pitchLabel()}</span></p>
+  </div>`;
+
+  let audio = null;
+  let playing = [];
+  function playTone() {
+    const Context = self.AudioContext || self.webkitAudioContext;
+    if (!Context) return;
+    audio ??= new Context();
+    audio.resume();
+    playing.forEach((o) => o.stop()); // 다시 누르면 처음부터
+    const ratio = 2 ** (state.pitch / 12);
+    let next = audio.currentTime + 0.05;
+    playing = NOTES.map(([frequency, beats]) => {
+      const start = next;
+      next += beats * BEAT;
+      const length = beats * BEAT - 0.05; // 같은 음이 이어져도 구분되게 잠깐 쉰다
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = 'triangle';
+      oscillator.frequency.value = frequency * ratio;
+      // 시작과 끝을 부드럽게 해서 '딱' 소리를 없앤다
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.5, start + 0.04);
+      gain.gain.setValueAtTime(0.5, start + length - 0.08);
+      gain.gain.linearRampToValueAtTime(0, start + length);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + length);
+      return oscillator;
+    });
+  }
+
+  function changePitch(step) {
+    state.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, state.pitch + step));
+    store.set('pitch', state.pitch);
+    $$('.pitch .level').forEach((el) => { el.textContent = pitchLabel(); });
+  }
+
   // ---- 노래 (악보 / 가사) ----------------------------------------------------
   const image = (id, alt) => {
     const [w, h] = self.SCORE_SIZES[id];
@@ -99,6 +154,7 @@
         <button type="button" data-mode="score">악보</button>
         <button type="button" data-mode="lyrics">가사</button>
       </div>
+      ${pitchBar()}
       <div class="score">${song.scores.map((id, i) => image(id, `${song.title} 악보 ${i + 1}`)).join('')}</div>
       <div class="lyrics">${render(song.lyrics)}</div>
     </section>`;
@@ -148,8 +204,8 @@
     ]],
     android: ['안드로이드 (크롬)', [
       '오른쪽 위 <b>⋮</b> 메뉴를 누릅니다.',
-      '<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누릅니다.',
-      '<b>설치</b> 또는 <b>추가</b>를 누릅니다.',
+      '<b>설치 및 바로가기 만들기</b>를 누릅니다. (휴대폰에 따라 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>)',
+      '<b>설치</b> 또는 <b>바로가기 만들기</b>를 누릅니다.',
     ]],
     ios: ['아이폰 · 아이패드', [
       '<b>공유</b> 버튼(네모에서 화살표가 올라가는 모양)을 누릅니다.',
@@ -188,9 +244,20 @@
     </details>`;
   }
 
+  // ---- 첫 화면의 고인 이름 입력 ------------------------------------------------
+  const nameField = () => `<div class="deceased">
+    <label for="name">고인 이름 (세례명)</label>
+    <div class="row">
+      <input id="name" type="text" maxlength="20" autocomplete="off" enterkeyhint="done"
+        placeholder="예: 요셉" value="${esc(state.name)}">
+      <button type="button" id="clearName">지우기</button>
+    </div>
+    <p class="hint">기도문의 ( ) 자리에 넣습니다. 이 휴대폰에만 저장됩니다.</p>
+  </div>`;
+
   const MENU = [
     ['yeondo/long', '긴 연도', '시편 · 성인 호칭 기도 · 찬미와 간구'],
-    ['yeondo/short', '짧은 연도', '시편 129 · 50 · 기도문'],
+    ['yeondo/short', '짧은 연도', '시편 130 · 51 · 기도문'],
     ['hymns', '위령 성가', '악보 11곡'],
     ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
     ['mass', '장례미사', ''],
@@ -232,7 +299,7 @@
         return {
           title: '연도 · 위령기도',
           home: true,
-          html: '<ul class="menu">' + MENU.map(([path, label, note]) =>
+          html: nameField() + '<ul class="menu">' + MENU.map(([path, label, note]) =>
             `<li><a href="#/${path}"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</a></li>`).join('') +
             '</ul>' + installGuide() + '<footer>출처: 워싱톤 한인 천주교회 「상장 예식」</footer>',
         };
@@ -248,8 +315,9 @@
     document.title = page.title;
     $('#home').style.visibility = page.home ? 'hidden' : 'visible';
 
+    // 첫 화면에는 입력칸이 있으므로 상단에는 다른 화면에서만 이름을 보여 준다
     const who = $('#who');
-    who.hidden = !state.name;
+    who.hidden = page.home || !state.name;
     who.textContent = state.name ? `고인: ${state.name}` : '';
 
     const items = $$('#view h2[data-toc]');
@@ -290,9 +358,13 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch } = button.dataset;
 
-    if (mode) {
+    if (pitch) {
+      changePitch(Number(pitch));
+    } else if (button.classList.contains('play')) {
+      playTone();
+    } else if (mode) {
       const section = button.closest('section');
       state.mode = mode;
       store.set('mode', mode);
@@ -312,11 +384,11 @@
     } else if (button.id === 'tocButton') {
       $('#toc').showModal();
     } else if (button.id === 'settingsButton') {
-      $('#name').value = state.name;
       $('#settings').showModal();
     } else if (button.id === 'clearName') {
       $('#name').value = '';
       setName('');
+      $('#name').focus();
     } else if (button.id === 'installButton') {
       installPrompt?.prompt();
       installPrompt = null; // 한 번만 쓸 수 있다
@@ -327,16 +399,20 @@
     }
   });
 
+  // 입력 중에 화면을 다시 그리면 한글 조합이 끊기므로 저장만 한다.
+  // 기도문은 해당 화면으로 이동할 때 새 이름으로 그려진다.
   function setName(value) {
-    const name = value.trim();
-    if (name === state.name) return;
-    state.name = name;
-    store.set('name', name);
-    show({ keepScroll: true });
+    state.name = value.trim();
+    store.set('name', state.name);
   }
 
-  $('#name').addEventListener('input', (e) => setName(e.target.value));
-  $('#name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#settings').close(); });
+  document.addEventListener('input', (e) => { if (e.target.id === 'name') setName(e.target.value); });
+  document.addEventListener('keydown', (e) => { if (e.target.id === 'name' && e.key === 'Enter') e.target.blur(); });
+
+  // 상단의 "고인: …"을 누르면 첫 화면의 입력칸으로 간다
+  $('#who').addEventListener('click', () => {
+    addEventListener('hashchange', () => $('#name')?.focus(), { once: true });
+  });
 
   $('#wakeRow').hidden = !('wakeLock' in navigator);
   $('#wake').checked = state.wake;

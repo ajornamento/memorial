@@ -43,7 +43,14 @@ body {
 }
 #heading { flex: 1; min-width: 0; text-align: center; }
 #heading strong { display: block; }
-#who { display: block; font-size: 13px; color: #f3e9cf; }
+#bar #who {
+  display: block;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  color: #f3e9cf;
+  text-decoration: underline;
+}
 #bar a, #bar button {
   min-width: 48px;
   padding: 9px 8px;
@@ -123,6 +130,24 @@ p { margin: 0 0 0.9rem; }
 .seg button:last-child { border-radius: 0 8px 8px 0; }
 .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
 
+.pitch { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+.pitch button {
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+}
+.pitch .play { flex: 1; border-color: var(--brand); font-weight: 700; }
+.pitch .hint { width: 100%; margin: 0; text-align: center; }
+/* 큰 글자에서는 "음 듣기"를 윗줄 전체에 두고 낮게·높게를 아래에 나란히 */
+:root[data-size="2"] .pitch .play, :root[data-size="3"] .pitch .play { order: -1; flex-basis: 100%; }
+:root[data-size="2"] .pitch [data-pitch], :root[data-size="3"] .pitch [data-pitch] { flex: 1; }
+:root[data-size="2"] .pitch .hint, :root[data-size="3"] .pitch .hint { order: 1; }
+
 body[data-mode="score"] .lyrics,
 body[data-mode="lyrics"] .score { display: none; }
 
@@ -172,12 +197,13 @@ dialog {
 }
 dialog::backdrop { background: #0008; }
 dialog h2 { margin-top: 0; }
-dialog label, dialog .label { display: block; margin: 0 0 0.3rem; font-size: 0.85rem; font-weight: 700; }
+.deceased { margin-bottom: 1rem; }
+.deceased label, dialog label, dialog .label { display: block; margin: 0 0 0.3rem; font-size: 0.85rem; font-weight: 700; }
 .row { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; }
 .row.seg { gap: 0; margin-bottom: 1rem; }
 .hint { color: var(--soft); font-size: 0.75rem; }
-dialog input[type="text"] { flex: 1; min-width: 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-dialog .row > button:not([data-size]), dialog .close {
+.deceased input { flex: 1; min-width: 0; padding: 0.5rem; border: 1px solid var(--brand); border-radius: 8px; font: inherit; }
+.deceased button, dialog .close {
   min-height: 44px;
   padding: 0 0.8rem;
   border: 1px solid var(--line);

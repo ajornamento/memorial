@@ -16,7 +16,7 @@
     <a href="#/" id="home" aria-label="처음으로">처음</a>
     <div id="heading">
       <strong id="title">연도</strong>
-      <span id="who" hidden></span>
+      <a id="who" href="#/" hidden></a>
     </div>
     <button type="button" id="tocButton" hidden>목차</button>
     <button type="button" id="settingsButton">설정</button>
@@ -34,13 +34,6 @@
 
   <dialog id="settings">
     <h2>설정</h2>
-    <label for="name">고인 이름 (세례명)</label>
-    <div class="row">
-      <input id="name" type="text" maxlength="20" autocomplete="off" placeholder="예: 요셉">
-      <button type="button" id="clearName">지우기</button>
-    </div>
-    <p class="hint">기도문의 ( ) 자리에 넣습니다. 이 휴대폰에만 저장됩니다.</p>
-
     <p class="label">글자 크기</p>
     <div class="row seg" id="sizes">
       <button type="button" data-size="0">작게</button>

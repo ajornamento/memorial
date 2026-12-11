@@ -14,12 +14,12 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const jobs = [...range(6, 37), ...range(40, 50), ...range(84, 94)].map((p) => ({ name: 'p' + p, page: p }));
 
 // 위쪽 제목·안내문은 HTML 글자로 보여주므로 잘라낸다 (pt)
-const top = { p6: 300, p22: 340, p40: 175, p49: 180 };
+const top = { p6: 360, p14: 120, p22: 340, p40: 175, p49: 180 };
 for (const j of jobs) j.y0 = top[j.name] ?? 0;
 // 10쪽은 시편 62의 끝과 시편 129의 시작이 함께 있어 둘로 나눈다
 jobs.splice(jobs.findIndex((j) => j.name === 'p10'), 1,
   { name: 'p10a', page: 10, y0: 0, y1: 260 },
-  { name: 'p10b', page: 10, y0: 260 });
+  { name: 'p10b', page: 10, y0: 360 });
 
 mkdirSync(OUT, { recursive: true });
 const doc = mupdf.Document.openDocument(readFileSync(SRC), 'application/pdf');
