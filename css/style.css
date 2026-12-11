@@ -156,7 +156,7 @@ p { margin: 0 0 0.9rem; }
   font: inherit;
   font-size: 0.8rem;
 }
-.pitch .play { flex: 1; border-color: var(--brand); font-weight: 700; }
+.pitch .play { flex: 1 1 auto; border-color: var(--brand); font-weight: 700; white-space: nowrap; }
 .pitch .stop { min-width: 30%; border-color: var(--brand); white-space: nowrap; }
 .pitch [data-pitch] { flex: 1; white-space: nowrap; }
 .pitch .notes, .pitch .hint { width: 100%; margin: 0; text-align: center; }

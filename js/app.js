@@ -94,18 +94,28 @@
   const ACCIDENTALS = { '#': [1, '♯'], b: [-1, '♭'], '': [0, ''] };
 
   // 'Bb4/.5' → { frequency, beats, label }. 쉼표는 frequency 0
+  function parseNote(token) {
+    const [pitch, beats = 1] = token.replace('~', '').split('/');
+    if (pitch === 'R') return { frequency: 0, beats: Number(beats), label: '' };
+    const [, step, accidental, octave] = pitch.match(/^([A-G])([#b]?)(\d)$/);
+    const midi = 12 * (Number(octave) + 1) + STEPS[step][0] + ACCIDENTALS[accidental][0];
+    return {
+      frequency: 440 * 2 ** ((midi - 69) / 12),
+      beats: Number(beats),
+      label: STEPS[step][1] + ACCIDENTALS[accidental][1],
+    };
+  }
+
   function parseTune(tune) {
-    return tune.split(' ').filter((t) => t !== '|').map((token) => {
-      const [pitch, beats = 1] = token.split('/');
-      if (pitch === 'R') return { frequency: 0, beats: Number(beats), label: '' };
-      const [, step, accidental, octave] = pitch.match(/^([A-G])([#b]?)(\d)$/);
-      const midi = 12 * (Number(octave) + 1) + STEPS[step][0] + ACCIDENTALS[accidental][0];
-      return {
-        frequency: 440 * 2 ** ((midi - 69) / 12),
-        beats: Number(beats),
-        label: STEPS[step][1] + ACCIDENTALS[accidental][1],
-      };
+    const notes = [];
+    let tied = false;
+    tune.split(' ').filter((t) => t !== '|').forEach((token) => {
+      const note = parseNote(token);
+      if (tied) notes.at(-1).beats += note.beats; // 붙임줄은 한 음으로 길게
+      else notes.push(note);
+      tied = token.endsWith('~');
     });
+    return notes;
   }
 
   const pitchLabel = () => (state.pitch
@@ -114,6 +124,7 @@
 
   const pitchBar = (key) => `<div class="pitch" data-tune="${key}">
     <button type="button" class="play">♪ 음 듣기</button>
+    ${self.SONGS[key] ? '<button type="button" class="play" data-full="1">▶ 전체 듣기</button>' : ''}
     <button type="button" class="stop">■ 정지</button>
     <p class="notes">${parseTune(self.TUNES[key]).filter((n) => n.label)
     .map(({ label, beats }) => (beats < 1 ? `<small>${label}</small>` : `<span>${label}</span>`)).join(' ')}</p>
@@ -130,7 +141,7 @@
     playing = [];
   }
 
-  function playTone(key) {
+  function playTone(tune) {
     const Context = self.AudioContext || self.webkitAudioContext;
     if (!Context) return;
     audio ??= new Context();
@@ -138,7 +149,7 @@
     stopTone(); // 다시 누르면 처음부터
     const ratio = 2 ** (state.pitch / 12);
     let next = audio.currentTime + 0.05;
-    playing = parseTune(self.TUNES[key]).flatMap(({ frequency, beats }) => {
+    playing = parseTune(tune).flatMap(({ frequency, beats }) => {
       const start = next;
       next += beats * BEAT;
       if (!frequency) return []; // 쉼표는 시간만 보낸다
@@ -460,7 +471,8 @@
     } else if (pitch) {
       changePitch(Number(pitch));
     } else if (button.classList.contains('play')) {
-      playTone(button.closest('.pitch').dataset.tune);
+      const key = button.closest('.pitch').dataset.tune;
+      playTone((button.dataset.full ? self.SONGS : self.TUNES)[key]);
     } else if (button.classList.contains('stop')) {
       stopTone();
     } else if (mode) {
