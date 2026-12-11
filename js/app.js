@@ -301,11 +301,13 @@
     return '';
   }
 
+  // 카카오톡 안에서 연 경우 (홈 화면에 아이콘을 만들 수 없다)
+  const inKakao = () => /KAKAOTALK/i.test(navigator.userAgent);
+
   function installGuide() {
     // 이미 홈 화면 아이콘으로 연 경우에는 보여 주지 않는다
     if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return '';
 
-    const kakao = /KAKAOTALK/i.test(navigator.userAgent);
     const keys = device() ? [device()] : Object.keys(GUIDES);
     const steps = keys.map((key) => {
       const [label, list] = GUIDES[key];
@@ -314,19 +316,19 @@
 
     return `<details class="install">
       <summary>홈 화면에 아이콘 만드는 방법</summary>
-      ${kakao ? `<p><b>카카오톡 안에서는 만들 수 없습니다.</b> 먼저 다른 브라우저로 열어 주세요.</p>
-        <button type="button" id="openOutside">다른 브라우저로 열기</button>` : ''}
+      ${inKakao() ? '<p><b>카카오톡 안에서는 만들 수 없습니다.</b> 먼저 위의 “다른 브라우저로 열기”를 눌러 주세요.</p>' : ''}
       ${installPrompt ? '<button type="button" id="installButton">바로 설치하기</button><p>버튼이 안 되면 아래 방법을 따라 하세요.</p>' : ''}
       ${steps}
       <p>만든 뒤 <b>통신이 될 때 아이콘으로 한 번 열어 두면</b>, 통신이 안 되는 곳에서도 볼 수 있습니다.</p>
     </details>`;
   }
 
-  // ---- 주소 복사 -------------------------------------------------------------
+  // ---- 카카오톡에서만: 다른 브라우저로 열기, 주소 복사 ------------------------
   // 다른 사람에게 알려 줄 첫 화면 주소 (보던 위치는 뺀다)
   const siteUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
 
-  const shareBox = () => `<div class="share">
+  const shareBox = () => !inKakao() ? '' : `<div class="share">
+    <button type="button" id="openOutside">다른 브라우저로 열기</button>
     <button type="button" id="copyUrl">웹 주소 복사</button>
     <p class="hint">${esc(siteUrl())}</p>
   </div>`;
