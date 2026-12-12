@@ -24,6 +24,8 @@
     reading: '', // 펼친 독서. 비어 있으면 접힘
     leader: 'lay', // 시작 기도를 주례하는 사람
     occasion: 'funeral', // 짧은 위령기도에서 고른 기도문
+    rite: 'anniversary', // 가정 제례 예식에서 고른 제례 종류
+    bible: 'jn15', // 가정 제례 예식에서 고른 성경 본문
     lordsShow: 'lyrics', // 짧은 위령기도의 주님의 기도: 가사 또는 악보
   };
 
@@ -186,14 +188,15 @@
   };
 
   // lyricsFirst: 가사 단추를 앞에 두고 가사부터 보인다. 다른 노래의 악보/가사 선택은 따르지 않는다
-  function sung(key, { lyricsFirst = false } = {}) {
+  // toc: false 이면 위쪽 기도 목록에 넣지 않는다
+  function sung(key, { lyricsFirst = false, toc = true } = {}) {
     const song = self.YEONDO[key];
     const tab = (mode, label) => (lyricsFirst
       ? `<button type="button" data-show="${mode}" aria-pressed="${state.lordsShow === mode}">${label}</button>`
       : `<button type="button" data-mode="${mode}">${label}</button>`);
     const tabsInOrder = [tab('score', '악보'), tab('lyrics', '가사')];
     return `<section class="sung"${lyricsFirst ? ` data-own="${state.lordsShow}"` : ''}>
-      ${heading(song.title)}
+      ${heading(song.title, '', '', toc)}
       ${song.rubric ? `<p class="rubric">${esc(song.rubric)}</p>` : ''}
       <div class="seg mode">${(lyricsFirst ? tabsInOrder.reverse() : tabsInOrder).join('')}</div>
       ${pitchBar(key)}
@@ -324,6 +327,88 @@
     $$('[data-when]').forEach((el) => { el.hidden = el.dataset.when !== key; });
   }
 
+  // 천주교 가정 제례 예식: 기일 / 설·한가위에 따라 달라지는 부분은 고르는 대로 바꿔 보인다
+  function jesa() {
+    const text = self.JESA;
+    const brief = self.BRIEF;
+    const plain = { toc: false };
+    const byRite = (blocks) => Object.entries(blocks).map(([key, body]) =>
+      `<div data-rite="${key}"${state.rite === key ? '' : ' hidden'}>${render(body)}</div>`).join('');
+    const appLinks = '<p class="links">이 앱에 있는 악보: <a href="#/hymns/50">성가 50</a> · <a href="#/hymns/227">성가 227</a></p>';
+    // 시편 뒤의 응답은 사제가 없으므로 "주님께서 여러분과 함께"를 뺀다
+    const afterPsalm = brief.after50.split('## 기도문')[0].split('+ 주님께서 여러분과 함께')[0];
+
+    return [
+      legend.replace('사제·주례', '가장·주례'),
+      ...text.prep.map(([title, paragraphs]) => `<details class="prep"><summary>${title}</summary>${
+        paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</details>`),
+      `<div class="rite">
+        <p class="label">제례 종류</p>
+        <div class="seg">${text.rites.map(([key, label]) =>
+    `<button type="button" data-rite="${key}" aria-pressed="${state.rite === key}">${label}</button>`).join('')}</div>
+      </div>`,
+      render('## [시작 예식]', plain),
+      render('<제례 준비가 끝나면 가장은 다음과 같이 제례의 시작을 알리며 예식을 진행한다.>'),
+      byRite(text.announce),
+      render('## 1. 성호경'),
+      render(SIGN),
+      render('## 2. 시작 성가\n\n<「가톨릭 성가」 중에서 자유롭게 선택한다.>\n\n성가 50번(주님은 나의 목자), 54번(주님은 나의 목자), 227번(나는 부활이요 생명이니라), 436번(주 날개 밑), 462번(이 세상 지나가고) 가운데 선택할 수 있다.'),
+      appLinks,
+      render('## 3. 시작 기도\n\n<가장은 오늘 거행하는 제례의 취지를 설명한 후 가족들의 마음을 모으는 기도를 바친다.>'),
+      byRite(text.opening),
+      render(text.prayer),
+      render('## [말씀 예절]', plain),
+      render(text.word),
+      `<div class="pick">${self.BIBLE.map(({ key, label, subtitle }) =>
+    `<button type="button" data-bible="${key}" aria-pressed="${state.bible === key}">${esc(label)} <small>${esc(subtitle)}</small></button>`).join('')}</div>`,
+      ...self.BIBLE.map((reading) => `<div data-bible="${reading.key}"${state.bible === reading.key ? '' : ' hidden'}>${bibleReading(reading)}</div>`),
+      render(text.speech),
+      render('## [추모 예절]', plain),
+      render(text.incense),
+      render('## 7. 위령 기도 | 「가톨릭 기도서」 74-79면 | '),
+      render('<긴 위령 기도를 바치거나 노래로 부를 때에는 「상장 예식」(또는 「위령 기도」)을 참조한다.>'),
+      '<p class="links"><a href="#/yeondo/long">위령기도(긴 것) 보기 →</a></p>',
+      render(brief.open.split(SIGN)[1]),
+      sung('ps129', { toc: false }),
+      render(brief.after129),
+      sung('ps50', { toc: false }),
+      render(afterPsalm),
+      byRite(text.prayers),
+      render(brief.beforeLords),
+      sung('lords', { lyricsFirst: true, toc: false }),
+      render(brief.hailMary, plain),
+      render(brief.end.replace('## 마침 기도', ''), plain),
+      render('## [마침 예식]', plain),
+      render(text.finish),
+      appLinks,
+      render(text.meal),
+    ].join('');
+  }
+
+  // 복음은 가장이 읽는 말("+")과 응답("○ ◎")으로, 서간은 낭독자의 안내와 응답("◎")으로 보인다
+  function bibleReading({ intro, label, subtitle, text, response }) {
+    const gospel = intro.startsWith('형제');
+    return render([
+      gospel ? `+ ${intro}` : intro,
+      `@ref ${label} (${subtitle})`,
+      `~ ${text}`,
+      gospel ? '○ 주님의 말씀입니다.' : '주님의 말씀입니다.',
+      `◎ ${response}`,
+    ].join('\n\n'));
+  }
+
+  function chooseBible(key) {
+    state.bible = key;
+    $$('button[data-bible]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.bible === key));
+    $$('div[data-bible]').forEach((el) => { el.hidden = el.dataset.bible !== key; });
+  }
+
+  function chooseRite(key) {
+    state.rite = key;
+    $$('button[data-rite]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.rite === key));
+    $$('div[data-rite]').forEach((el) => { el.hidden = el.dataset.rite !== key; });
+  }
+
   // 연도에서는 기도마다 맨 위에 전체 목록을 두어 바로 옮겨 갈 수 있게 한다
   function addJumpLists(items) {
     items.forEach((current) => {
@@ -437,6 +522,7 @@
     ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
     ['mass', '장례미사', ''],
     ['burial', '하관예식', ''],
+    ['jesa', '천주교 가정 제례 예식', '기일 · 설·한가위 / 시작 예식(성호경 · 시작 성가 · 시작 기도) · 말씀 예절(성경 봉독 · 가장의 말씀) · 추모 예절(분향과 배례 · 위령 기도) · 마침 예식(마침 성가 · 음식 나눔)'],
   ];
 
   function route() {
@@ -447,6 +533,8 @@
         return arg === 'short'
           ? { title: '위령기도(짧게)', jump: true, html: yeondo(false) }
           : { title: '위령기도', jump: true, html: yeondo(true) };
+      case 'jesa':
+        return { title: '천주교 가정 제례 예식', jump: true, html: jesa() };
       case 'vigil':
         return {
           title: '밤샘예식',
@@ -536,9 +624,13 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible } = button.dataset;
 
-    if (shown) {
+    if (bible) {
+      chooseBible(bible);
+    } else if (rite) {
+      chooseRite(rite);
+    } else if (shown) {
       state.lordsShow = shown;
       const section = button.closest('.sung');
       section.dataset.own = shown;

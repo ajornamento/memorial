@@ -175,6 +175,25 @@ details { margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 8px; p
 details summary { padding: 0.7rem 0; cursor: pointer; color: var(--soft); }
 details h2 { margin-top: 0; }
 
+.rite { margin: 1.2rem 0; padding: 0.7rem 0.8rem 0; border: 1px solid var(--line); border-radius: 8px; }
+.rite .label { margin: 0 0 0.5rem; color: var(--soft); }
+.pick { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.6rem 0 1rem; }
+.pick button {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--brand);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+}
+.pick button small { margin-left: 0.3em; opacity: 0.85; }
+.pick button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.prep { margin: 0.6rem 0; }
+.prep p { margin: 0.5rem 0; }
+.links { margin: 0.2rem 0 1rem; }
 .leader, .occasion { margin: 1.2rem 0; }
 .leader .seg, .occasion .seg { margin-bottom: 0.8rem; }
 /* 단추가 넷이라 두 줄로 놓는다 */

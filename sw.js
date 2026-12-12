@@ -1,7 +1,7 @@
 // 오프라인 사용: 처음 접속할 때 모두 받아 두고, 이후에는 저장본을 먼저 보여 주며 뒤에서 갱신한다.
 importScripts('js/content/score-sizes.js');
 
-const CACHE = 'yeondo-v20';
+const CACHE = 'yeondo-v22';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,7 @@ const FILES = [
   'js/content/score-sizes.js',
   'js/content/book.js',
   'js/content/yeondo.js',
+  'js/content/bible.js',
   'manifest.webmanifest',
   'img/icon-180.png',
   'img/icon-192.png',
