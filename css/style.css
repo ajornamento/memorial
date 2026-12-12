@@ -177,6 +177,21 @@ details h2 { margin-top: 0; }
 
 .rite { margin: 1.2rem 0; padding: 0.7rem 0.8rem 0; border: 1px solid var(--line); border-radius: 8px; }
 .rite .label { margin: 0 0 0.5rem; color: var(--soft); }
+.guide-button {
+  width: 100%;
+  min-height: 48px;
+  margin: 0.6rem 0;
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--brand);
+  font: inherit;
+}
+.guide-button[aria-expanded="true"] { background: var(--brand); color: #fff; }
+.guide { margin: 0 0 1rem; padding: 0.2rem 0.9rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--tint); }
+.guide h3 { margin: 0.7rem 0 0.2rem; font-size: 1rem; }
+.guide h4 { margin: 0.9rem 0 0.2rem; font-size: 0.9rem; color: var(--brand); }
+.guide p { margin: 0.4rem 0; }
 .pick { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.6rem 0 1rem; }
 .pick button {
   min-height: 44px;

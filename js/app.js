@@ -340,6 +340,9 @@
 
     return [
       legend.replace('사제·주례', '가장·주례'),
+      '<button type="button" class="guide-button" data-guide="1" aria-expanded="false">지침 보기</button>',
+      `<div id="guide" class="guide" hidden><h3>한국 천주교 가정 제례 지침</h3>${text.guide.map(([title, paragraphs]) =>
+    `<h4>${esc(title)}</h4>${paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}`).join('')}</div>`,
       ...text.prep.map(([title, paragraphs]) => `<details class="prep"><summary>${title}</summary>${
         paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</details>`),
       `<div class="rite">
@@ -624,9 +627,14 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible, guide } = button.dataset;
 
-    if (bible) {
+    if (guide) {
+      const panel = $('#guide');
+      panel.hidden = !panel.hidden;
+      button.setAttribute('aria-expanded', String(!panel.hidden));
+      button.textContent = panel.hidden ? '지침 보기' : '지침 닫기';
+    } else if (bible) {
       chooseBible(bible);
     } else if (rite) {
       chooseRite(rite);
