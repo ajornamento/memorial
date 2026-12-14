@@ -93,7 +93,7 @@
 
   // ---- 음 잡기 ---------------------------------------------------------------
   // 악보마다 첫 소절(js/content/yeondo.js 의 TUNES)을 들려준다
-  const BEAT = 0.8; // 한 박(초)
+  const BEAT = 0.8; // 한 박(초). 악보에 빠르기 표시가 있으면 TEMPO(js/content/yeondo.js)를 따른다
   const PITCH_LIMIT = 6;
   const STEPS = { C: [0, '도'], D: [2, '레'], E: [4, '미'], F: [5, '파'], G: [7, '솔'], A: [9, '라'], B: [11, '시'] };
   const ACCIDENTALS = { '#': [1, '♯'], b: [-1, '♭'], '': [0, ''] };
@@ -147,7 +147,7 @@
     playing = [];
   }
 
-  function playTone(tune) {
+  function playTone(tune, beat = BEAT) {
     const Context = self.AudioContext || self.webkitAudioContext;
     if (!Context) return;
     audio ??= new Context();
@@ -157,9 +157,9 @@
     let next = audio.currentTime + 0.05;
     playing = parseTune(tune).flatMap(({ frequency, beats }) => {
       const start = next;
-      next += beats * BEAT;
+      next += beats * beat;
       if (!frequency) return []; // 쉼표는 시간만 보낸다
-      const length = beats * BEAT - 0.05; // 같은 음이 이어져도 구분되게 잠깐 쉰다
+      const length = beats * beat - 0.05; // 같은 음이 이어져도 구분되게 잠깐 쉰다
       const oscillator = audio.createOscillator();
       const gain = audio.createGain();
       oscillator.type = 'triangle';
@@ -667,7 +667,7 @@
       changePitch(Number(pitch));
     } else if (button.classList.contains('play')) {
       const key = button.closest('.pitch').dataset.tune;
-      playTone((button.dataset.full ? self.SONGS : self.TUNES)[key]);
+      playTone((button.dataset.full ? self.SONGS : self.TUNES)[key], self.TEMPO[key]);
     } else if (button.classList.contains('stop')) {
       stopTone();
     } else if (mode) {
