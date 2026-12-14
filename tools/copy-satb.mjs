@@ -16,10 +16,19 @@ function webpSize(b) {
   throw new Error('webp 형식을 알 수 없음: ' + type);
 }
 
+// 번호 대신 제목으로 받은 파일
+const BY_TITLE = {
+  '생명의양식.webp': '166_1.webp',
+  '주여당신종이1.webp': '218_1.webp',
+  '주여당신종이2.webp': '218_2.webp',
+  '하느님자비하시니.webp': '226_1.webp',
+  '이세상지나가고.webp': '462_1.webp',
+};
+
 mkdirSync(OUT, { recursive: true });
 const sizes = {};
 for (const file of readdirSync(FROM).sort()) {
-  const match = file.match(/^(\d+)_(\d+)\.webp$/);
+  const match = (BY_TITLE[file.normalize('NFC')] ?? file).match(/^(\d+)_(\d+)\.webp$/);
   if (!match) continue;
   const n = Number(match[1]), page = Number(match[2]);
   const url = new URL(encodeURIComponent(file), FROM);

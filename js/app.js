@@ -340,7 +340,7 @@
     const plain = { toc: false };
     const byRite = (blocks) => Object.entries(blocks).map(([key, body]) =>
       `<div data-rite="${key}"${state.rite === key ? '' : ' hidden'}>${render(body)}</div>`).join('');
-    const appLinks = '<p class="links">이 앱에 있는 악보: <a href="#/hymns/50">성가 50</a> · <a href="#/hymns/54">성가 54</a> · <a href="#/hymns/227">성가 227</a> · <a href="#/hymns/436">성가 436</a></p>';
+    const appLinks = '<p class="links">이 앱에 있는 악보: <a href="#/hymns/50">성가 50</a> · <a href="#/hymns/54">성가 54</a> · <a href="#/hymns/227">성가 227</a> · <a href="#/hymns/436">성가 436</a> · <a href="#/hymns/462">성가 462</a></p>';
 
     return [
       legend.replace('사제·주례', '가장·주례'),
@@ -541,16 +541,16 @@
     ['burial', '하관예식', ''],
   ];
 
-  // 위령 성가 한 곡. 4부 악보가 있으면 단성과 골라 본다
+  // 위령 성가 한 곡. 단성(id)과 4부 악보가 모두 있으면 골라 보고, 하나만 있으면 그것을 보인다
   function hymnPage([n, name, id]) {
     const satb = self.SATB[n];
-    const four = satb && state.part === 'four';
+    const four = satb && (!id || state.part === 'four');
     // 4부의 조가 단성과 다른 곡은 음 듣기도 4부의 높이(h번호s)를 쓴다
     const tune = four && self.TUNES[`h${n}s`] ? `h${n}s` : `h${n}`;
     const sheets = four
       ? satb.map(([w, h], i) => `<img src="img/satb/${n}-${i + 1}.webp" width="${w}" height="${h}" alt="${esc(`성가 ${n} ${name} 4부 악보 ${i + 1}`)}">`)
       : [id].flat().map((page) => image(page, `성가 ${n} ${name}`));
-    return `${satb ? tabs('part', [['one', '단성'], ['four', '4부']]) : ''}${pitchBar(tune)}
+    return `${satb && id ? tabs('part', [['one', '단성'], ['four', '4부']]) : ''}${pitchBar(tune)}
       <div class="hymn">${sheets.join('')}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`;
   }
 
