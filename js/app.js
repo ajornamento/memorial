@@ -127,7 +127,8 @@
     ? `악보보다 반음 ${Math.abs(state.pitch)}개 ${state.pitch < 0 ? '낮게' : '높게'}`
     : '악보대로');
 
-  const pitchBar = (key) => `<div class="pitch" data-tune="${key}">
+  // 첫 소절을 옮겨 적지 않은 노래는 음 듣기를 보이지 않는다
+  const pitchBar = (key) => !self.TUNES[key] ? '' : `<div class="pitch" data-tune="${key}">
     <button type="button" class="play">♪ 음 듣기</button>
     ${self.SONGS[key] ? '<button type="button" class="play" data-full="1">▶ 전체 듣기</button>' : ''}
     <button type="button" class="stop">■ 정지</button>
@@ -189,15 +190,17 @@
 
   // lyricsFirst: 가사 단추를 앞에 두고 가사부터 보인다. 다른 노래의 악보/가사 선택은 따르지 않는다
   // toc: false 이면 위쪽 기도 목록에 넣지 않는다
-  function sung(key, { lyricsFirst = false, toc = true } = {}) {
-    const song = self.YEONDO[key];
+  // brief: 짧은 위령기도의 후렴 없는 악보·가사. rubric: false 이면 지시문을 숨긴다
+  function sung(key, { lyricsFirst = false, toc = true, brief = false, rubric = true } = {}) {
+    const song = { ...self.YEONDO[key], ...(brief ? self.BRIEF.songs[key] : {}) };
     const tab = (mode, label) => (lyricsFirst
       ? `<button type="button" data-show="${mode}" aria-pressed="${state.lordsShow === mode}">${label}</button>`
       : `<button type="button" data-mode="${mode}">${label}</button>`);
     const tabsInOrder = [tab('score', '악보'), tab('lyrics', '가사')];
     return `<section class="sung"${lyricsFirst ? ` data-own="${state.lordsShow}"` : ''}>
       ${heading(song.title, '', '', toc)}
-      ${song.rubric ? `<p class="rubric">${esc(song.rubric)}</p>` : ''}
+      ${rubric ? [song.rubric ?? []].flat().map((text) => `<p class="rubric">${esc(text)}</p>`).join('') : ''}
+      ${song.lead ? render(song.lead) : ''}
       <div class="seg mode">${(lyricsFirst ? tabsInOrder.reverse() : tabsInOrder).join('')}</div>
       ${pitchBar(key)}
       <div class="score">${song.scores.map((id, i) => image(id, `${song.title} 악보 ${i + 1}`)).join('')}</div>
@@ -211,6 +214,7 @@
 
   const prayers = () => `<section id="prayers">
     ${heading('기도문')}
+    <p class="rubric">이어서 다음 기도문 가운데 하나를 골라서 바칠 수 있다.</p>
     ${tabs('prayer', [['prayerGeneral', '일반 문상객'], ['prayerChild', '자녀'], ['prayerFriend', '친구']])}
     <div>${render(self.BOOK[state.prayer], { toc: false })}</div>
   </section>`;
@@ -219,7 +223,7 @@
   const SIGN = '+ 성부와 성자와 성령의 이름으로.\n\n◎ 아멘.';
   const LEADERS = [
     ['lay', '평신도 주례', `<평신도가 주례할 때에는 십자 성호를 긋고 다음과 같이 기도한다.>\n\n${SIGN}`],
-    ['priest', '사제 주례', `<사제가 주례할 때에는 다음과 같이 시작한다.>\n\n${SIGN}\n\n+ 하느님 우리 아버지와 주 예수 그리스도께서 내리시는 은총과 평화가 여러분과 함께.\n\n◎ 또한 사제의 영과 함께.`],
+    ['priest', '사제 주례', `<사제가 주례할 때에는 다음과 같이 시작한다.>\n\n${SIGN}\n\n+ 은총과 평화를 내리시는 하느님 아버지와 주 예수 그리스도께서 여러분과 함께.\n\n◎ 또한 사제의 영과 함께.`],
   ];
 
   function opening() {
@@ -253,7 +257,7 @@
       ['john', '요한 복음', sub(johnSub), john],
     ];
     return `<div class="reading">
-      <p class="label">독서 (필요할 때)</p>
+      <p class="rubric">고인의 지나온 삶을 생각하여 다음의 독서 가운데 하나를 선택할 수 있다.</p>
       <div class="seg">${choices.map(([key, label]) =>
     `<button type="button" data-reading="${key}" aria-pressed="${state.reading === key}">${label}</button>`).join('')}</div>
       ${choices.map(([key, , head, body]) =>
@@ -302,10 +306,11 @@
     const [before, after] = rubrics(self.BOOK.closing);
     return [
       legend,
-      render(text.open.replace(SIGN, [...visit, SIGN].join('\n\n'))),
-      sung('ps129'),
+      render(text.open),
+      render([...visit, text.prayer.trim()].join('\n\n')),
+      sung('ps129', { brief: true }),
       render(text.after129),
-      sung('ps50'),
+      sung('ps50', { brief: true }),
       render(text.after50),
       `<div class="occasion">
         <div class="seg">${text.prayers.map(([key, label]) =>
@@ -314,7 +319,7 @@
     `<div data-when="${key}"${state.occasion === key ? '' : ' hidden'}>${render(body)}</div>`).join('')}
       </div>`,
       render(text.beforeLords),
-      sung('lords', { lyricsFirst: true }),
+      sung('lords', { lyricsFirst: true, rubric: false }),
       render(text.hailMary),
       render(`${text.end.replace('## 마침 기도', `## 마침 기도\n\n${before}`).trim()}\n\n${after}`),
       hymnFooter,
@@ -334,9 +339,7 @@
     const plain = { toc: false };
     const byRite = (blocks) => Object.entries(blocks).map(([key, body]) =>
       `<div data-rite="${key}"${state.rite === key ? '' : ' hidden'}>${render(body)}</div>`).join('');
-    const appLinks = '<p class="links">이 앱에 있는 악보: <a href="#/hymns/50">성가 50</a> · <a href="#/hymns/227">성가 227</a></p>';
-    // 시편 뒤의 응답은 사제가 없으므로 "주님께서 여러분과 함께"를 뺀다
-    const afterPsalm = brief.after50.split('## 기도문')[0].split('+ 주님께서 여러분과 함께')[0];
+    const appLinks = '<p class="links">이 앱에 있는 악보: <a href="#/hymns/50">성가 50</a> · <a href="#/hymns/54">성가 54</a> · <a href="#/hymns/227">성가 227</a> · <a href="#/hymns/436">성가 436</a></p>';
 
     return [
       legend.replace('사제·주례', '가장·주례'),
@@ -351,13 +354,13 @@
     `<button type="button" data-rite="${key}" aria-pressed="${state.rite === key}">${label}</button>`).join('')}</div>
       </div>`,
       render('## [시작 예식]', plain),
-      render('<제례 준비가 끝나면 가장은 다음과 같이 제례의 시작을 알리며 예식을 진행한다.>'),
+      render('<제례 준비가 끝나면 가장은 아래와 같이 제례의 시작을 알리며 예식을 진행한다.>'),
       byRite(text.announce),
-      render('## 1. 성호경'),
+      render('## 1. 성호경\n\n<참석한 모든 이가 십자 성호를 긋고 예식을 시작한다.>'),
       render(SIGN),
-      render('## 2. 시작 성가\n\n<「가톨릭 성가」 중에서 자유롭게 선택한다.>\n\n성가 50번(주님은 나의 목자), 54번(주님은 나의 목자), 227번(나는 부활이요 생명이니라), 436번(주 날개 밑), 462번(이 세상 지나가고) 가운데 선택할 수 있다.'),
+      render(text.startSong),
       appLinks,
-      render('## 3. 시작 기도\n\n<가장은 오늘 거행하는 제례의 취지를 설명한 후 가족들의 마음을 모으는 기도를 바친다.>'),
+      render('## 3. 시작 기도\n\n<가장은 오늘 거행하는 제례의 취지를 설명한 다음, 가족들의 마음을 모으는 기도를 바친다.>'),
       byRite(text.opening),
       render(text.prayer),
       render('## [말씀 예절]', plain),
@@ -368,22 +371,21 @@
       render(text.speech),
       render('## [추모 예절]', plain),
       render(text.incense),
-      render('## 7. 위령 기도 | 「가톨릭 기도서」 74-79면 | '),
+      render('## 7. 위령 기도'),
       render('<긴 위령 기도를 바치거나 노래로 부를 때에는 「상장 예식」(또는 「위령 기도」)을 참조한다.>'),
       '<p class="links"><a href="#/yeondo/long">위령기도(긴 것) 보기 →</a></p>',
-      render(brief.open.split(SIGN)[1]),
-      sung('ps129', { toc: false }),
-      render(brief.after129),
-      sung('ps50', { toc: false }),
-      render(afterPsalm),
+      render(brief.prayer),
+      render(text.psalms, plain),
       byRite(text.prayers),
-      render(brief.beforeLords),
-      sung('lords', { lyricsFirst: true, toc: false }),
+      render(text.beforeLords),
+      sung('lords', { lyricsFirst: true, toc: false, rubric: false }),
       render(brief.hailMary, plain),
       render(brief.end.replace('## 마침 기도', ''), plain),
       render('## [마침 예식]', plain),
       render(text.finish),
       appLinks,
+      render(text.sign),
+      render(SIGN),
       render(text.meal),
     ].join('');
   }
@@ -411,6 +413,15 @@
     $$('button[data-rite]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.rite === key));
     $$('div[data-rite]').forEach((el) => { el.hidden = el.dataset.rite !== key; });
   }
+
+  // 염습과 입관
+  const yeomseup = () => [
+    legend,
+    render(self.YEOMSEUP.open),
+    sung('ps113'),
+    sung('coffin'),
+    render(self.YEOMSEUP.end),
+  ].join('');
 
   // 연도에서는 기도마다 맨 위에 전체 목록을 두어 바로 옮겨 갈 수 있게 한다
   function addJumpLists(items) {
@@ -518,11 +529,12 @@
   </div>`;
 
   const MENU = [
-    ['yeondo/long', '위령기도', '시작 기도 · 독서 · 시편 3편(63·130·51) · 성인 호칭 기도 · 기도문(문상객·자녀·친구) · 찬미와 간구 · 주님의 기도 · 마침 기도'],
-    ['yeondo/short', '위령기도(짧게)', '시작 기도 · 독서 · 시편 2편(130·51) · 기도문(문상객·자녀·친구) · 주님의 기도 · 마침 기도'],
-    ['yeondo/brief', '짧은 위령기도', '시작 기도 · 시편 2편(130·51) · 때에 따른 기도문 · 주님의 기도 · 성모송 · 마침 기도'],
-    ['hymns', '위령 성가', '악보 11곡'],
-    ['jesa', '천주교 가정 제례 예식', '기일 · 설·한가위 / 시작 예식(성호경 · 시작 성가 · 시작 기도) · 말씀 예절(성경 봉독 · 가장의 말씀) · 추모 예절(분향과 배례 · 위령 기도) · 마침 예식(마침 성가 · 음식 나눔)'],
+    ['yeondo/long', '위령기도', '시작 기도 · 독서 · 시편 3편(62·129·50) · 성인 호칭 기도 · 기도문(문상객·자녀·친구) · 찬미와 간구 · 주님의 기도 · 마침 기도'],
+    ['yeondo/short', '위령기도(짧게)', '시작 기도 · 독서 · 시편 2편(129·50) · 기도문(문상객·자녀·친구) · 주님의 기도 · 마침 기도'],
+    ['yeondo/brief', '짧은 위령기도', '시작 기도 · 시편 2편(129·50) · 때에 따른 기도문 · 주님의 기도 · 성모송 · 마침 기도'],
+    ['coffin', '염습과 입관', '시작 기도 · 시편 113 · 마침 기도'],
+    ['hymns', '위령 성가', `악보 ${self.HYMNS.length}곡`],
+    ['jesa', '천주교 가정 제례 예식', '기일 · 설·한가위 / 시작 예식(성호경 · 시작 성가 · 시작 기도) · 말씀 예절(성경 봉독 · 가장의 말씀) · 추모 예절(분향과 절 · 위령 기도) · 마침 예식(마침 성가 · 성호경 · 음식 나눔)'],
     ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
     ['mass', '장례미사', ''],
     ['burial', '하관예식', ''],
@@ -536,6 +548,8 @@
         return arg === 'short'
           ? { title: '위령기도(짧게)', jump: true, html: yeondo(false) }
           : { title: '위령기도', jump: true, html: yeondo(true) };
+      case 'coffin':
+        return { title: '염습과 입관', jump: true, html: yeomseup() };
       case 'jesa':
         return { title: '천주교 가정 제례 예식', jump: true, html: jesa() };
       case 'vigil':
@@ -553,7 +567,7 @@
           const [n, name, id] = hymn;
           return {
             title: `성가 ${n}`,
-            html: `${pitchBar(`h${n}`)}<div class="hymn">${image(id, `성가 ${n} ${name}`)}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`,
+            html: `${pitchBar(`h${n}`)}<div class="hymn">${[id].flat().map((page) => image(page, `성가 ${n} ${name}`)).join('')}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`,
           };
         }
         return {
@@ -568,7 +582,7 @@
           home: true,
           html: nameField() + '<ul class="menu">' + MENU.map(([path, label, note]) =>
             `<li><a href="#/${path}"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</a></li>`).join('') +
-            '</ul>' + shareBox() + installGuide() +'<footer>출처: 워싱톤 한인 천주교회 「상장 예식」</footer>',
+            '</ul>' + shareBox() + installGuide() +'<footer>출처: 한국천주교주교회의 『위령 기도』 · 워싱톤 한인 천주교회 「상장 예식」</footer>',
         };
     }
   }

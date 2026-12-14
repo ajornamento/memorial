@@ -3,11 +3,11 @@
 import { writeFileSync } from 'node:fs';
 
 // [키, 사이트 책 이름, 장, 시작 절, 끝 절, 표기, 소제목, 앞 안내, 뒤 응답]
-const GOSPEL = ['형제 여러분, {n} 전한 거룩한 복음의 말씀을 들읍시다.', '그리스도님, 찬미합니다.'];
+const GOSPEL = ['형제 여러분, {n} 전한 거룩한 복음 말씀을 들으십시오.', '그리스도님, 찬미합니다.'];
 const EPISTLE = ['사도 바오로의 {n} 말씀입니다.', '하느님 감사합니다.'];
 const READINGS = [
   ['jn15', 'Jn', 15, 1, 12, '요한 15,1-12', '나는 참포도나무다', ...GOSPEL, '요한이'],
-  ['mt5', 'Mt', 5, 1, 12, '마태 5,1-12', '참 행복', ...GOSPEL, '마태오가'],
+  ['mt5', 'Mt', 5, 3, 12, '마태 5,3-12', '참행복', ...GOSPEL, '마태오가'],
   ['jn14', 'Jn', 14, 1, 14, '요한 14,1-14', '아버지께 가는 길', ...GOSPEL, '요한이'],
   ['rom12', 'Rom', 12, 1, 21, '로마 12,1-21', '그리스도인의 새로운 생활과 생활 규범', ...EPISTLE, '로마서'],
   ['1cor13', '1Cor', 13, 1, 13, '1코린 13,1-13', '사랑', ...EPISTLE, '코린토 1서'],
@@ -36,7 +36,9 @@ for (const [key, book, chapter, from, to, label, subtitle, intro, response, name
     if (!verses.has(v)) throw new Error(`${label}: ${v}절 없음`);
     text.push(verses.get(v));
   }
-  out.push({ key, label, subtitle, intro: intro.replace('{n}', name), response, text: text.join(' ') });
+  // 정본 『위령 기도』 128쪽의 표현
+  const body = text.join(' ').replace('영광스럽게 되실', '영광스럽게 될');
+  out.push({ key, label, subtitle, intro: intro.replace('{n}', name), response, text: body });
   console.log(label, text.length, '절', text.join(' ').length, '자');
 }
 
