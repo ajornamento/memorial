@@ -27,6 +27,7 @@
     rite: 'anniversary', // 가정 제례 예식에서 고른 제례 종류
     bible: 'jn15', // 가정 제례 예식에서 고른 성경 본문
     lordsShow: 'lyrics', // 짧은 위령기도의 주님의 기도: 가사 또는 악보
+    part: store.get('part', 'one'), // 위령 성가 악보: 단성(one) 또는 4부(four)
   };
 
   // ---- 이름과 조사 ---------------------------------------------------------
@@ -533,12 +534,25 @@
     ['yeondo/short', '위령기도(짧게)', '시작 기도 · 독서 · 시편 2편(129·50) · 기도문(문상객·자녀·친구) · 주님의 기도 · 마침 기도'],
     ['yeondo/brief', '짧은 위령기도', '시작 기도 · 시편 2편(129·50) · 때에 따른 기도문 · 주님의 기도 · 성모송 · 마침 기도'],
     ['coffin', '염습과 입관', '시작 기도 · 시편 113 · 마침 기도'],
-    ['hymns', '위령 성가', `악보 ${self.HYMNS.length}곡`],
+    ['hymns', '위령 성가', `악보 ${self.HYMNS.length}곡 · 4부 ${Object.keys(self.SATB).length}곡`],
     ['jesa', '천주교 가정 제례 예식', '기일 · 설·한가위 / 시작 예식(성호경 · 시작 성가 · 시작 기도) · 말씀 예절(성경 봉독 · 가장의 말씀) · 추모 예절(분향과 절 · 위령 기도) · 마침 예식(마침 성가 · 성호경 · 음식 나눔)'],
     ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
     ['mass', '장례미사', ''],
     ['burial', '하관예식', ''],
   ];
+
+  // 위령 성가 한 곡. 4부 악보가 있으면 단성과 골라 본다
+  function hymnPage([n, name, id]) {
+    const satb = self.SATB[n];
+    const four = satb && state.part === 'four';
+    // 4부의 조가 단성과 다른 곡은 음 듣기도 4부의 높이(h번호s)를 쓴다
+    const tune = four && self.TUNES[`h${n}s`] ? `h${n}s` : `h${n}`;
+    const sheets = four
+      ? satb.map(([w, h], i) => `<img src="img/satb/${n}-${i + 1}.webp" width="${w}" height="${h}" alt="${esc(`성가 ${n} ${name} 4부 악보 ${i + 1}`)}">`)
+      : [id].flat().map((page) => image(page, `성가 ${n} ${name}`));
+    return `${satb ? tabs('part', [['one', '단성'], ['four', '4부']]) : ''}${pitchBar(tune)}
+      <div class="hymn">${sheets.join('')}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`;
+  }
 
   function route() {
     const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/');
@@ -564,11 +578,7 @@
       case 'hymns': {
         const hymn = self.HYMNS.find(([n]) => String(n) === arg);
         if (hymn) {
-          const [n, name, id] = hymn;
-          return {
-            title: `성가 ${n}`,
-            html: `${pitchBar(`h${n}`)}<div class="hymn">${[id].flat().map((page) => image(page, `성가 ${n} ${name}`)).join('')}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`,
-          };
+          return { title: `성가 ${hymn[0]}`, html: hymnPage(hymn) };
         }
         return {
           title: '위령 성가',
@@ -641,13 +651,17 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible, guide } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible, guide, part } = button.dataset;
 
     if (guide) {
       const panel = $('#guide');
       panel.hidden = !panel.hidden;
       button.setAttribute('aria-expanded', String(!panel.hidden));
       button.textContent = panel.hidden ? '지침 보기' : '지침 닫기';
+    } else if (part) {
+      state.part = part;
+      store.set('part', part);
+      show({ keepScroll: true });
     } else if (bible) {
       chooseBible(bible);
     } else if (rite) {

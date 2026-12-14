@@ -673,6 +673,12 @@ self.SONGS = {
     + '| A4/2 R F4/.75 E4/.25 | D4/2 D4 A4 | A4/3 R | G4/2 F4 F4 | E4/3 R',
 };
 
+// 423번 4부 악보는 단성보다 온음 높다(라장조). 같은 선율을 올려 쓴다
+{
+  const UP = { C4: 'D4', D4: 'E4', E4: 'F#4', F4: 'G4', G4: 'A4', A4: 'B4', B4: 'C#5', C5: 'D5' };
+  for (const table of [self.TUNES, self.SONGS]) table.h423s = table.h423.replace(/[A-G]\d/g, (note) => UP[note]);
+}
+
 // 짧은 위령기도. 책자가 아니라 document/짧은연도.jpg(다른 위령 기도 앱 화면)를 옮겼다.
 // 문구는 정본 『위령 기도』 61~77쪽에 맞췄다. 다만 때에 따른 기도문은 주교회의 짧은 연도
 // (cbck.or.kr/Catholic/Prayer/Read?seq=67) 문구를, 신자 응답은 2017년 『로마 미사 경본』을 따른다.

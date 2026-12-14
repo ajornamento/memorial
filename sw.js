@@ -1,7 +1,7 @@
 // 오프라인 사용: 처음 접속할 때 모두 받아 두고, 이후에는 저장본을 먼저 보여 주며 뒤에서 갱신한다.
-importScripts('js/content/score-sizes.js', 'js/content/score-sizes-book.js');
+importScripts('js/content/score-sizes.js', 'js/content/score-sizes-book.js', 'js/content/satb-sizes.js');
 
-const CACHE = 'yeondo-v27';
+const CACHE = 'yeondo-v28';
 const FILES = [
   './',
   'index.html',
@@ -9,6 +9,7 @@ const FILES = [
   'js/app.js',
   'js/content/score-sizes.js',
   'js/content/score-sizes-book.js',
+  'js/content/satb-sizes.js',
   'js/content/book.js',
   'js/content/yeondo.js',
   'js/content/bible.js',
@@ -17,6 +18,7 @@ const FILES = [
   'img/icon-192.png',
   'img/icon-512.png',
   ...Object.keys(self.SCORE_SIZES).map((id) => `img/score/${id}.png`),
+  ...Object.entries(self.SATB).flatMap(([n, pages]) => pages.map((_, i) => `img/satb/${n}-${i + 1}.webp`)),
 ];
 
 self.addEventListener('install', (event) => {
