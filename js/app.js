@@ -28,6 +28,7 @@
     bible: 'jn15', // 가정 제례 예식에서 고른 성경 본문
     lordsShow: 'lyrics', // 짧은 위령기도의 주님의 기도: 가사 또는 악보
     part: store.get('part', 'one'), // 위령 성가 악보: 단성(one) 또는 4부(four)
+    voice: store.get('voice', 'all'), // 4부 음 듣기의 성부: all 또는 0(소프라노)~3(베이스)
   };
 
   // ---- 이름과 조사 ---------------------------------------------------------
@@ -129,11 +130,12 @@
     : '악보대로');
 
   // 첫 소절을 옮겨 적지 않은 노래는 음 듣기를 보이지 않는다
-  const pitchBar = (key) => !self.TUNES[key] ? '' : `<div class="pitch" data-tune="${key}">
+  // parts 가 있으면 4부를 들려준다. 적힌 음은 고른 성부의 것(전체는 소프라노)
+  const pitchBar = (key, parts) => !self.TUNES[key] ? '' : `<div class="pitch" data-tune="${key}"${parts ? ' data-four="1"' : ''}>
     <button type="button" class="play">♪ 음 듣기</button>
     ${self.SONGS[key] ? '<button type="button" class="play" data-full="1">▶ 전체 듣기</button>' : ''}
     <button type="button" class="stop">■ 정지</button>
-    <p class="notes">${parseTune(self.TUNES[key]).filter((n) => n.label)
+    <p class="notes">${parseTune(parts ? parts.tune[Number(state.voice) || 0] : self.TUNES[key]).filter((n) => n.label)
     .map(({ label, beats }) => (beats < 1 ? `<small>${label}</small>` : `<span>${label}</span>`)).join(' ')}</p>
     <button type="button" data-pitch="-1">− 낮게</button>
     <button type="button" data-pitch="0">원래 음</button>
@@ -148,32 +150,36 @@
     playing = [];
   }
 
-  function playTone(tune, beat = BEAT) {
+  function playTone(voices, beat = BEAT) {
     const Context = self.AudioContext || self.webkitAudioContext;
     if (!Context) return;
     audio ??= new Context();
     audio.resume();
     stopTone(); // 다시 누르면 처음부터
     const ratio = 2 ** (state.pitch / 12);
-    let next = audio.currentTime + 0.05;
-    playing = parseTune(tune).flatMap(({ frequency, beats }) => {
-      const start = next;
-      next += beats * beat;
-      if (!frequency) return []; // 쉼표는 시간만 보낸다
-      const length = beats * beat - 0.05; // 같은 음이 이어져도 구분되게 잠깐 쉰다
-      const oscillator = audio.createOscillator();
-      const gain = audio.createGain();
-      oscillator.type = 'triangle';
-      oscillator.frequency.value = frequency * ratio;
-      // 시작과 끝을 부드럽게 해서 '딱' 소리를 없앤다
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.5, start + 0.04);
-      gain.gain.setValueAtTime(0.5, start + length - 0.08);
-      gain.gain.linearRampToValueAtTime(0, start + length);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(start);
-      oscillator.stop(start + length);
-      return oscillator;
+    const begin = audio.currentTime + 0.05;
+    const volume = voices.length > 1 ? 0.22 : 0.5; // 여러 성부를 겹쳐도 소리가 깨지지 않게
+    playing = voices.flatMap((voice) => {
+      let next = begin;
+      return parseTune(voice).flatMap(({ frequency, beats }) => {
+        const start = next;
+        next += beats * beat;
+        if (!frequency) return []; // 쉼표는 시간만 보낸다
+        const length = beats * beat - 0.05; // 같은 음이 이어져도 구분되게 잠깐 쉰다
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = 'triangle';
+        oscillator.frequency.value = frequency * ratio;
+        // 시작과 끝을 부드럽게 해서 '딱' 소리를 없앤다
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(volume, start + 0.04);
+        gain.gain.setValueAtTime(volume, start + length - 0.08);
+        gain.gain.linearRampToValueAtTime(0, start + length);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(start);
+        oscillator.stop(start + length);
+        return oscillator;
+      });
     });
   }
 
@@ -550,7 +556,9 @@
     const sheets = four
       ? satb.map(([w, h], i) => `<img src="img/satb/${n}-${i + 1}.webp" width="${w}" height="${h}" alt="${esc(`성가 ${n} ${name} 4부 악보 ${i + 1}`)}">`)
       : [id].flat().map((page) => image(page, `성가 ${n} ${name}`));
-    return `${satb && id ? tabs('part', [['one', '단성'], ['four', '4부']]) : ''}${pitchBar(tune)}
+    const parts = four ? self.PARTS[tune] : null;
+    const voices = parts ? tabs('voice', [['all', '전체'], ['0', '소프라노'], ['1', '알토'], ['2', '테너'], ['3', '베이스']]) : '';
+    return `${satb && id ? tabs('part', [['one', '단성'], ['four', '4부']]) : ''}${voices}${pitchBar(tune, parts)}
       <div class="hymn">${sheets.join('')}</div><p class="next"><a href="#/hymns">← 성가 목록</a></p>`;
   }
 
@@ -651,7 +659,7 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible, guide, part } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible, guide, part, voice } = button.dataset;
 
     if (guide) {
       const panel = $('#guide');
@@ -661,6 +669,10 @@
     } else if (part) {
       state.part = part;
       store.set('part', part);
+      show({ keepScroll: true });
+    } else if (voice) {
+      state.voice = voice;
+      store.set('voice', voice);
       show({ keepScroll: true });
     } else if (bible) {
       chooseBible(bible);
@@ -680,8 +692,14 @@
     } else if (pitch) {
       changePitch(Number(pitch));
     } else if (button.classList.contains('play')) {
-      const key = button.closest('.pitch').dataset.tune;
-      playTone((button.dataset.full ? self.SONGS : self.TUNES)[key], self.TEMPO[key]);
+      const { tune: key, four } = button.closest('.pitch').dataset;
+      const { full } = button.dataset;
+      let voices = [(full ? self.SONGS : self.TUNES)[key]];
+      if (four) {
+        const all = self.PARTS[key][full ? 'song' : 'tune'];
+        voices = state.voice === 'all' ? all : [all[state.voice]];
+      }
+      playTone(voices, self.TEMPO[key]);
     } else if (button.classList.contains('stop')) {
       stopTone();
     } else if (mode) {
