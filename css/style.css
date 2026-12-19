@@ -161,6 +161,14 @@ p { margin: 0 0 0.9rem; }
 .pitch [data-pitch] { flex: 1; white-space: nowrap; }
 .pitch .notes, .pitch .hint { width: 100%; margin: 0; text-align: center; }
 .pitch .notes small { font-size: 0.7em; } /* 반 박 */
+.pitch .verses { width: 100%; margin: 0; }
+.pitch .verses button { padding: 0; }
+.saints { margin: 0 0 1rem; }
+.saints dt { font-weight: 700; }
+.saints dt small { margin-left: 0.5rem; color: var(--soft); font-weight: 400; font-size: 0.75em; }
+.saints dd { margin: 0.2rem 0 0.9rem; }
+.pitch .intro { width: 100%; }
+.pitch .intro[aria-pressed="true"] { border-color: var(--brand); font-weight: 700; }
 
 body[data-mode="score"] .sung:not([data-own]) .lyrics,
 body[data-mode="lyrics"] .sung:not([data-own]) .score,
@@ -170,6 +178,8 @@ body[data-mode="lyrics"] .sung:not([data-own]) .score,
 /* 악보는 화면 폭을 최대한 쓴다 */
 .score, .hymn { margin: 0 -0.7rem; }
 .score img, .hymn img { display: block; width: 100%; height: auto; margin-bottom: 0.6rem; }
+/* 크기 목록의 높이가 이미지보다 작으면 아래 여백을 잘라 보인다 */
+.hymn img { object-fit: cover; object-position: top; }
 
 details { margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 8px; padding: 0 0.8rem; }
 details summary { padding: 0.7rem 0; cursor: pointer; color: var(--soft); }

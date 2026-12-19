@@ -29,6 +29,8 @@
     lordsShow: 'lyrics', // 짧은 위령기도의 주님의 기도: 가사 또는 악보
     part: store.get('part', 'one'), // 위령 성가 악보: 단성(one) 또는 4부(four)
     voice: store.get('voice', 'all'), // 4부 음 듣기의 성부: all 또는 0(소프라노)~3(베이스)
+    verses: 1, // 성가 전체 듣기에서 이어 부를 절 수
+    intro: store.get('intro', '1') === '1', // 성가 전체 듣기 앞에 전주(후렴 또는 마지막 소절)를 들려준다
   };
 
   // ---- 이름과 조사 ---------------------------------------------------------
@@ -125,6 +127,51 @@
     return notes;
   }
 
+  // count 절을 이어 붙인다. 절 사이에는 한 박 쉰다. 처음 head 박(후렴)은 되풀이하지 않는다
+  function repeatVerses(line, count, head = 0) {
+    const tokens = line.split(' ').filter((t) => t !== '|');
+    let start = 0;
+    for (let beats = 0; beats < head - 0.01; start++) beats += parseNote(tokens[start]).beats;
+    const verse = tokens.slice(start).join(' ');
+    return [...tokens.slice(0, start), Array(count).fill(verse).join(' R ')].join(' ');
+  }
+
+  // 전주: line 에서 spec(js/content/yeondo.js 의 PRELUDE) 구간을 잘라 끝을 점점 느리게 한다
+  const INTRO_REST = 3; // 전주 뒤에 쉬는 박
+  function makeIntro(line, spec) {
+    const split = (text) => text.split(' ').filter((t) => t && t !== '|');
+    let tokens;
+    if (spec.head) {
+      let beats = 0;
+      tokens = split(line).filter((t) => (beats += parseNote(t).beats) <= spec.head + 0.01);
+    } else {
+      const [bars, skip] = spec;
+      tokens = split(line.split('|').slice(-bars).join(' '));
+      for (let beats = 0; beats < skip - 0.01;) beats += parseNote(tokens.shift()).beats;
+    }
+    while (tokens.at(-1).startsWith('R')) tokens.pop();
+    const total = tokens.reduce((sum, t) => sum + parseNote(t).beats, 0);
+    // 끝에서 4박은 1.2배, 마지막 2박은 1.5배로 늘인다. 박 위치로 계산해 성부끼리 어긋나지 않는다
+    const slow = (t) => t + 0.2 * Math.max(0, Math.min(t, total - 2) - (total - 4)) + 0.5 * Math.max(0, t - (total - 2));
+    let at = 0;
+    return tokens.map((token, i) => {
+      const start = at;
+      at += parseNote(token).beats;
+      const tie = token.endsWith('~') && i < tokens.length - 1 ? '~' : '';
+      return `${token.split('/')[0].replace('~', '')}/${slow(at) - slow(start)}${tie}`;
+    }).join(' ');
+  }
+
+  // 성가(h번호)의 전체 듣기에만 절 수와 전주를 고르는 단추를 둔다. 절 수는 가사가 있는 데까지만
+  const isHymn = (key) => /^h\d/.test(key);
+  const verseCount = (key) => self.VERSES[key.match(/\d+/)[0]] ?? 1;
+  const chosenVerses = (key) => Math.min(state.verses, verseCount(key));
+  const verseBar = (key) => (!isHymn(key) || !self.SONGS[key] ? ''
+    : `<div class="seg verses" role="group" aria-label="전체 듣기 절 수">${Array.from({ length: verseCount(key) }, (_, i) => i + 1).map((n) =>
+      `<button type="button" data-verses="${n}" aria-pressed="${chosenVerses(key) === n}">${n}절</button>`).join('')}</div>
+    <button type="button" class="intro" data-intro="1" aria-pressed="${state.intro}">${introLabel()}</button>`);
+  const introLabel = () => (state.intro ? '전주 넣기 ✓' : '전주 없음');
+
   const pitchLabel = () => (state.pitch
     ? `악보보다 반음 ${Math.abs(state.pitch)}개 ${state.pitch < 0 ? '낮게' : '높게'}`
     : '악보대로');
@@ -135,6 +182,7 @@
     <button type="button" class="play">♪ 음 듣기</button>
     ${self.SONGS[key] ? '<button type="button" class="play" data-full="1">▶ 전체 듣기</button>' : ''}
     <button type="button" class="stop">■ 정지</button>
+    ${verseBar(key)}
     <p class="notes">${parseTune(parts ? parts.tune[Number(state.voice) || 0] : self.TUNES[key]).filter((n) => n.label)
     .map(({ label, beats }) => (beats < 1 ? `<small>${label}</small>` : `<span>${label}</span>`)).join(' ')}</p>
     <button type="button" data-pitch="-1">− 낮게</button>
@@ -260,7 +308,7 @@
     const sub = (text) => `<p class="sub">${esc(text)}</p>`;
     const choices = [
       ['job', '욥기', sub(title.split('|')[1].trim()), job],
-      ['romans', '로마서', '', romans],
+      ['romans', '로마서', sub('우리가 그리스도와 함께 죽었으니 그분과 함께 살리라.'), romans],
       ['john', '요한 복음', sub(johnSub), john],
     ];
     return `<div class="reading">
@@ -542,10 +590,20 @@
     ['coffin', '염습과 입관', '시작 기도 · 시편 113 · 마침 기도'],
     ['hymns', '위령 성가', `악보 ${self.HYMNS.length}곡 · 4부 ${Object.keys(self.SATB).length}곡`],
     ['jesa', '천주교 가정 제례 예식', '기일 · 설·한가위 / 시작 예식(성호경 · 시작 성가 · 시작 기도) · 말씀 예절(성경 봉독 · 가장의 말씀) · 추모 예절(분향과 절 · 위령 기도) · 마침 예식(마침 성가 · 성호경 · 음식 나눔)'],
-    ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
     ['mass', '장례미사', ''],
     ['burial', '하관예식', ''],
+    ['vigil', '밤샘예식', '말씀전례 · Vigil Service'],
+    ['saints', '성인 설명', '성인 호칭 기도에 나오는 성인'],
   ];
+
+  // 성인 호칭 기도에 나오는 성인 (js/content/saints.js)
+  const saints = () => [
+    ...self.SAINTS.intro.map((text) => `<p class="sub">${esc(text)}</p>`),
+    ...self.SAINTS.groups.map(({ title, note, date, rows }) => `${heading(title)}
+      <dl class="saints">${rows.map(([name, day, text]) =>
+    `<dt>${esc(name)}${day ? `<small>${esc(date)} ${esc(day)}</small>` : ''}</dt><dd>${esc(text)}</dd>`).join('')}</dl>
+      ${note.map((text) => `<p class="sub">${esc(text)}</p>`).join('')}`),
+  ].join('');
 
   // 위령 성가 한 곡. 단성(id)과 4부 악보가 모두 있으면 골라 보고, 하나만 있으면 그것을 보인다
   function hymnPage([n, name, id]) {
@@ -554,7 +612,7 @@
     // 4부의 조가 단성과 다른 곡은 음 듣기도 4부의 높이(h번호s)를 쓴다
     const tune = four && self.TUNES[`h${n}s`] ? `h${n}s` : `h${n}`;
     const sheets = four
-      ? satb.map(([w, h], i) => `<img src="img/satb/${n}-${i + 1}.webp" width="${w}" height="${h}" alt="${esc(`성가 ${n} ${name} 4부 악보 ${i + 1}`)}">`)
+      ? satb.map(([w, h], i) => `<img src="img/satb/${n}-${i + 1}.webp" width="${w}" height="${h}" style="aspect-ratio:${w}/${h}" alt="${esc(`성가 ${n} ${name} 4부 악보 ${i + 1}`)}">`)
       : [id].flat().map((page) => image(page, `성가 ${n} ${name}`));
     const parts = four ? self.PARTS[tune] : null;
     const voices = parts ? tabs('voice', [['all', '전체'], ['0', '소프라노'], ['1', '알토'], ['2', '테너'], ['3', '베이스']]) : '';
@@ -583,6 +641,8 @@
         return { title: '장례미사', html: render(self.BOOK.mass) };
       case 'burial':
         return { title: '하관예식', html: legend + render(self.BOOK.burial) };
+      case 'saints':
+        return { title: '성인 설명', html: saints() };
       case 'hymns': {
         const hymn = self.HYMNS.find(([n]) => String(n) === arg);
         if (hymn) {
@@ -659,7 +719,7 @@
     const button = event.target.closest('button');
     applyWake(); // 일부 브라우저는 누른 직후에만 허용한다
     if (!button) return;
-    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible, guide, part, voice } = button.dataset;
+    const { mode, goto: target, size, prayer, vigil, pitch, reading, leader, occasion, show: shown, rite, bible, guide, part, voice, verses, intro } = button.dataset;
 
     if (guide) {
       const panel = $('#guide');
@@ -674,6 +734,14 @@
       state.voice = voice;
       store.set('voice', voice);
       show({ keepScroll: true });
+    } else if (verses) { // 화면을 다시 그리지 않아 듣던 소리는 이어진다
+      state.verses = Number(verses);
+      $$('button[data-verses]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.verses === verses));
+    } else if (intro) {
+      state.intro = !state.intro;
+      store.set('intro', state.intro ? '1' : '0');
+      button.setAttribute('aria-pressed', state.intro);
+      button.textContent = introLabel();
     } else if (bible) {
       chooseBible(bible);
     } else if (rite) {
@@ -694,10 +762,19 @@
     } else if (button.classList.contains('play')) {
       const { tune: key, four } = button.closest('.pitch').dataset;
       const { full } = button.dataset;
-      let voices = [(full ? self.SONGS : self.TUNES)[key]];
-      if (four) {
-        const all = self.PARTS[key][full ? 'song' : 'tune'];
-        voices = state.voice === 'all' ? all : [all[state.voice]];
+      // type: 'tune'(첫 소절) 또는 'song'(전체)
+      const pick = (type) => {
+        if (!four) return [(type === 'song' ? self.SONGS : self.TUNES)[key]];
+        const all = self.PARTS[key][type];
+        return state.voice === 'all' ? all : [all[state.voice]];
+      };
+      let voices = pick(full ? 'song' : 'tune');
+      if (full && isHymn(key)) {
+        const spec = self.PRELUDE[key.match(/\d+/)[0]];
+        voices = voices.map((v) => {
+          const song = repeatVerses(v, chosenVerses(key), self.REFRAIN[key]);
+          return state.intro ? `${makeIntro(v, spec)} R/${INTRO_REST} ${song}` : song;
+        });
       }
       playTone(voices, self.TEMPO[key]);
     } else if (button.classList.contains('stop')) {
