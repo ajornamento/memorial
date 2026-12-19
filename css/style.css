@@ -254,6 +254,9 @@ details h2 { margin-top: 0; }
 }
 .share #openOutside { margin-bottom: 0.6rem; background: var(--brand); color: #fff; }
 .share .hint { margin: 0.3rem 0 0; user-select: all; }
+#qr { text-align: center; }
+#qr img { display: block; width: 100%; height: auto; max-height: 55vh; background: #fff; }
+#qr .hint { user-select: all; overflow-wrap: anywhere; }
 .install h3 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; }
 .install ol { margin: 0 0 0.9rem; padding-left: 1.3rem; }
 .install li { margin-bottom: 0.3rem; }

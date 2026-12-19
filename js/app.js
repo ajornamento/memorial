@@ -660,7 +660,9 @@
           home: true,
           html: nameField() + '<ul class="menu">' + MENU.map(([path, label, note]) =>
             `<li><a href="#/${path}"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</a></li>`).join('') +
-            '</ul>' + shareBox() + installGuide() +'<footer>출처: 한국천주교주교회의 『위령 기도』 · 워싱톤 한인 천주교회 「상장 예식」</footer>',
+            '</ul>' + shareBox() +
+            '<div class="share"><button type="button" id="qrButton">QR코드로 공유</button></div>' +
+            installGuide() + '<footer>출처: 한국천주교주교회의 『위령 기도』 · 워싱톤 한인 천주교회 「상장 예식」</footer>',
         };
     }
   }
@@ -804,6 +806,8 @@
       $('#name').value = '';
       setName('');
       $('#name').focus();
+    } else if (button.id === 'qrButton') {
+      $('#qr').showModal();
     } else if (button.id === 'copyUrl') {
       copyUrl(button);
     } else if (button.id === 'installButton') {
