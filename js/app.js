@@ -662,7 +662,7 @@
             `<li><a href="#/${path}"><b>${label}</b>${note ? `<small>${note}</small>` : ''}</a></li>`).join('') +
             '</ul>' + shareBox() +
             '<div class="share"><button type="button" id="qrButton">QR코드로 공유</button></div>' +
-            installGuide() + '<footer>출처: 한국천주교주교회의 『위령 기도』 · 워싱톤 한인 천주교회 「상장 예식」</footer>',
+            installGuide() + '<footer>출처: 한국천주교주교회의 『위령 기도』 · 워싱톤 한인 천주교회 「상장 예식」<br>제작: 김 사무엘</footer>',
         };
     }
   }
